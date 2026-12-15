@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import zipfile
 import zlib
 
 import pytest
@@ -128,6 +129,32 @@ def test_parse_endpoint_reports_scanned_pdf():
     )
     assert res.status_code == 400
     assert "scanned" in res.get_json()["error"].lower()
+
+
+def test_extract_rejects_pdf_without_magic_bytes():
+    with pytest.raises(UnsupportedFormatError, match="PDF"):
+        extract_text_from_bytes(b"not a real pdf", "resume.pdf")
+
+
+def test_extract_rejects_docx_without_document_xml():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("hello.txt", "hi")
+    with pytest.raises(UnsupportedFormatError, match="DOCX"):
+        extract_text_from_bytes(buf.getvalue(), "resume.docx")
+
+
+def test_extract_rejects_zip_bomb_docx():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("word/document.xml", "A" * 25_000_000)
+    with pytest.raises(UnsupportedFormatError, match="(?i)zip bomb|too large"):
+        extract_text_from_bytes(buf.getvalue(), "resume.docx")
+
+
+def test_extract_rejects_binary_txt():
+    with pytest.raises(UnsupportedFormatError):
+        extract_text_from_bytes(b"\x00\x01\x02binary\x00", "resume.txt")
 
 
 def test_extract_txt_and_reject_unsupported():
