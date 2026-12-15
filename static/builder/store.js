@@ -254,6 +254,98 @@ export function deleteDraft(id) {
   return true
 }
 
+export function duplicateDraft(id) {
+  ensureIndex()
+  const sourceId = id || index.currentId
+  const sourceMeta = index.drafts.find(d => d.id === sourceId)
+  if (!sourceMeta) return null
+  save()
+  let sourceDoc
+  if (sourceId === index.currentId) {
+    sourceDoc = structuredClone(doc)
+  } else {
+    const raw = localStorage.getItem(draftKey(sourceId))
+    if (!raw) return null
+    try {
+      sourceDoc = normalizeDocument(JSON.parse(raw))
+    } catch {
+      return null
+    }
+  }
+  const baseName = sourceMeta.name || 'Untitled resume'
+  let copyName = `${baseName} copy`
+  let suffix = 2
+  while (index.drafts.some(d => d.name === copyName)) {
+    copyName = `${baseName} copy ${suffix}`
+    suffix += 1
+  }
+  const newId = newDraftId()
+  index.drafts.push({ id: newId, name: copyName, customName: true, updatedAt: Date.now() })
+  index.currentId = newId
+  doc = normalizeDocument(sourceDoc)
+  clearHistory()
+  revision += 1
+  dirty = false
+  try {
+    const blob = JSON.stringify(doc)
+    localStorage.setItem(draftKey(newId), blob)
+    localStorage.setItem(KEY, blob)
+    writeIndex()
+  } catch { /* in-memory state still switches; a later save reports storage errors */ }
+  notify({ type: 'replace' })
+  return newId
+}
+
+export function exportAllDrafts() {
+  ensureIndex()
+  save()
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    currentId: index.currentId,
+    drafts: index.drafts.map(meta => {
+      let document = null
+      if (meta.id === index.currentId) {
+        document = structuredClone(doc)
+      } else {
+        try {
+          const raw = localStorage.getItem(draftKey(meta.id))
+          document = raw ? JSON.parse(raw) : null
+        } catch {
+          document = null
+        }
+      }
+      return {
+        id: meta.id,
+        name: meta.name || 'Untitled resume',
+        customName: Boolean(meta.customName),
+        updatedAt: meta.updatedAt || 0,
+        document,
+      }
+    }),
+  }
+}
+
+export function deleteAllDrafts() {
+  ensureIndex()
+  for (const meta of index.drafts) {
+    try { localStorage.removeItem(draftKey(meta.id)) } catch { /* ignore */ }
+  }
+  try {
+    localStorage.removeItem(KEY)
+    localStorage.removeItem(INDEX_KEY)
+  } catch { /* ignore */ }
+  index = null
+  doc = normalizeDocument({ version: 1 })
+  clearHistory()
+  revision += 1
+  dirty = false
+  ensureIndex()
+  save()
+  notify({ type: 'replace' })
+  return true
+}
+
 export function save() {
   try {
     ensureIndex()

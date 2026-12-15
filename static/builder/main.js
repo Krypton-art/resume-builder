@@ -4,7 +4,8 @@ import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
 import { normalizeDocument } from './schema.js'
 import {
-  INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteDraft, getCurrentDraftId,
+  INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteAllDrafts, deleteDraft,
+  duplicateDraft, exportAllDrafts, getCurrentDraftId,
   getDocument, getRevision, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
   save, subscribe, switchDraft, undo, update,
 } from './store.js'
@@ -20,6 +21,7 @@ const tabWarning = document.getElementById('tab-warning')
 const jdInput = document.getElementById('job-description')
 const draftSelect = document.getElementById('draft-select')
 const templateSelect = document.getElementById('template-select')
+const saveStatus = document.getElementById('save-status')
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -89,6 +91,22 @@ function renderReview(result) {
     reviewPanel.append(el('p', `Missing phrases: ${missing}`, 'review-empty'))
   }
 
+  const missingSkills = [
+    ...(result.keywordMatch?.missing || []),
+    ...(result.keywordMatch?.phrases?.missing || []),
+  ].slice(0, 12)
+  if (missingSkills.length) {
+    const row = el('div', null, 'missing-skills')
+    row.append(el('span', 'Add missing:', 'review-empty'))
+    for (const skill of missingSkills) {
+      const btn = el('button', `+ ${skill}`, 'btn btn-inline skill-add')
+      btn.type = 'button'
+      btn.dataset.skill = skill
+      row.append(btn)
+    }
+    reviewPanel.append(row)
+  }
+
   if (!result.issues.length) {
     reviewPanel.append(el('p', 'No issues found. Give the draft a final read before exporting.', 'review-empty'))
     return
@@ -151,7 +169,12 @@ function scheduleSave() {
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     const result = save()
-    if (!result.ok) showWarning(result.message)
+    if (!result.ok) {
+      showWarning(result.message)
+    } else if (saveStatus) {
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      saveStatus.textContent = `Saved locally · ${time}`
+    }
   }, 400)
 }
 
@@ -236,6 +259,20 @@ editor.addEventListener('click', event => {
 })
 
 jdInput.addEventListener('input', scheduleReview)
+reviewPanel.addEventListener('click', event => {
+  const skill = event.target.dataset?.skill
+  if (!skill) return
+  const next = structuredClone(getDocument())
+  let entry = next.skills[0]
+  if (!entry) {
+    entry = { category: 'Skills', items: [] }
+    next.skills.push(entry)
+  }
+  if (!entry.items.some(item => item.trim().toLowerCase() === skill.trim().toLowerCase())) {
+    entry.items.push(skill)
+  }
+  replaceDocument(next)
+})
 subscribe((doc, meta) => {
   refreshDraftControls()
   if (meta.type === 'replace' || meta.type === 'structural') {
@@ -293,6 +330,59 @@ document.querySelector('[data-action="draft-delete"]').addEventListener('click',
   deleteDraft(current.id)
   jdInput.value = ''
 })
+document.querySelector('[data-action="draft-duplicate"]').addEventListener('click', () => {
+  duplicateDraft()
+  jdInput.value = ''
+})
+document.querySelector('[data-action="draft-delete-all"]').addEventListener('click', () => {
+  if (!confirm('Delete ALL local drafts? This cannot be undone.')) return
+  deleteAllDrafts()
+  jdInput.value = ''
+})
+document.querySelector('[data-action="backup-all"]').addEventListener('click', () => {
+  const backup = exportAllDrafts()
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = 'resume-builder-backup.json'
+  a.click()
+  URL.revokeObjectURL(a.href)
+})
+
+const SAMPLE_DOC = {
+  version: 1,
+  contact: {
+    name: 'Ananya Sharma', title: 'Senior Data Scientist', email: 'ananya.sharma@example.com',
+    phone: '+1-555-312-8842', location: 'Bengaluru, India',
+    linkedin: 'https://linkedin.com/in/ananya-sharma-21', github: 'https://github.com/ananyasharma', website: '',
+  },
+  summary: 'Machine learning and NLP engineer with 5+ years building predictive models and text extraction pipelines using Python, scikit-learn, NLTK, and spaCy.',
+  experience: [{
+    role: 'Data Scientist', company: 'NovaFin Analytics', location: '', start: '2022', end: '', current: true,
+    bullets: ['Trained multi-class document classifiers using scikit-learn.', 'Built spaCy NER pipelines deployed via Flask.'],
+  }],
+  education: [{
+    degree: 'M.S. in Data Science', institution: 'Indian Institute of Technology Delhi',
+    location: '', year: '2020', gpa: '3.88/4.0',
+  }],
+  projects: [{
+    name: 'Resume Classifier', link: 'https://github.com/ananyasharma',
+    bullets: ['Built an NLP resume classification service.'],
+  }],
+  skills: [
+    { category: 'Languages', items: ['Python', 'SQL'] },
+    { category: 'ML & NLP', items: ['scikit-learn', 'spaCy', 'NLTK'] },
+  ],
+  certifications: [{
+    name: 'AWS Certified Cloud Practitioner', issuer: 'Amazon', year: '2023',
+  }],
+}
+document.querySelector('[data-action="sample"]').addEventListener('click', () => {
+  if (!confirm('Replace the current draft with the sample resume?')) return
+  jdInput.value = ''
+  replaceDocument(structuredClone(SAMPLE_DOC), { resetRevision: true })
+})
+
 templateSelect.addEventListener('change', () => {
   try { localStorage.setItem(TEMPLATE_KEY, templateSelect.value) } catch { /* ignore */ }
   paint(getDocument())
@@ -325,12 +415,26 @@ function hasDraftContent(doc) {
   return (doc.skills || []).some(entry => (entry.items || []).some(item => String(item || '').trim()))
 }
 
+function showImportChecks(doc) {
+  const checks = []
+  if (!doc.contact.email.trim()) checks.push('no email found')
+  if (!doc.contact.phone.trim()) checks.push('no phone found')
+  if (!doc.contact.location.trim()) checks.push('no location found')
+  if (!doc.experience.length && doc.projects.length) checks.push('no experience entries — projects were imported instead')
+  if (doc.projects.some(project => !(project.bullets || []).length)) checks.push('some projects have no bullets')
+  if (!doc.education.length) checks.push('no education entries found')
+  if (checks.length) {
+    showWarning(`Imported draft — please review: ${checks.join(' · ')}.`)
+  }
+}
+
 function importParsedPayload(payload, { requireConfirm = true } = {}) {
   const imported = parseToDocument(payload)
   const label = `${imported.skills.reduce((n, s) => n + s.items.length, 0)} skills, ${imported.experience.length} roles, ${imported.education.length} degrees found. Replace draft?`
   if (requireConfirm && !confirm(label)) return false
   jdInput.value = ''
   replaceDocument(imported, { resetRevision: true })
+  showImportChecks(getDocument())
   return true
 }
 

@@ -171,6 +171,20 @@
   box-shadow: 0 0 0 3px rgba(29, 95, 216, 0.2);
 }
 
+.print-hint {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.missing-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
 .notice {
   display: flex;
   align-items: center;

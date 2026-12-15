@@ -13,6 +13,7 @@
     <div class="workspace-actions">
       <button type="button" class="btn btn-primary" data-action="print">Print / Save PDF</button>
       <button type="button" class="btn btn-secondary" data-action="docx">Download DOCX</button>
+      <span class="print-hint">PDF tip: Letter/A4, Default margins, Background graphics on.</span>
     </div>
   </section>
 
@@ -25,7 +26,9 @@
       <button type="button" class="btn btn-quiet" data-action="draft-new">New draft</button>
       <button type="button" class="btn btn-quiet" data-action="draft-rename">Rename</button>
       <button type="button" class="btn btn-quiet" data-action="draft-delete">Delete</button>
+      <button type="button" class="btn btn-quiet" data-action="draft-duplicate">Duplicate</button>
       <button type="button" class="btn btn-quiet" data-action="new">New resume</button>
+      <button type="button" class="btn btn-quiet" data-action="sample">Load sample</button>
       <label class="btn btn-quiet file-btn">Import parsed resume<input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
     </div>
     <div class="toolbar-group">
@@ -34,6 +37,8 @@
         <option value="classic">Classic</option>
         <option value="modern">Modern</option>
       </select>
+      <button type="button" class="btn btn-quiet" data-action="backup-all">Backup all drafts</button>
+      <button type="button" class="btn btn-quiet" data-action="draft-delete-all">Delete all local drafts</button>
       <button type="button" class="btn btn-quiet" data-action="download">Download JSON</button>
       <label class="btn btn-quiet file-btn">Load JSON<input type="file" id="load-json" accept="application/json"></label>
     </div>
@@ -50,7 +55,7 @@
     <section class="editor-pane" aria-labelledby="editor-heading">
       <div class="pane-head">
         <h2 id="editor-heading">Edit content</h2>
-        <span class="pane-note">Saved locally as you type</span>
+        <span class="pane-note" id="save-status">Saved locally as you type</span>
       </div>
       <form id="editor" class="editor"></form>
     </section>
