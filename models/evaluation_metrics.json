@@ -1,0 +1,81 @@
+{
+  "dataset_size": 240,
+  "num_classes": 6,
+  "classes": [
+    "Cybersecurity",
+    "Data Science",
+    "DevOps & Cloud",
+    "Product Management",
+    "Software Engineering",
+    "UI/UX Design"
+  ],
+  "cv_folds": 5,
+  "selected_model": "random_forest",
+  "cv_accuracy": 0.9875,
+  "cv_macro_f1": 0.9874,
+  "model_comparison": {
+    "logistic_regression": {
+      "cv_accuracy_mean": 0.925,
+      "cv_accuracy_std": 0.0283
+    },
+    "linear_svc_calibrated": {
+      "cv_accuracy_mean": 0.925,
+      "cv_accuracy_std": 0.0167
+    },
+    "random_forest": {
+      "cv_accuracy_mean": 0.9875,
+      "cv_accuracy_std": 0.0102
+    }
+  },
+  "classification_report": {
+    "Cybersecurity": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 40.0
+    },
+    "Data Science": {
+      "precision": 0.975609756097561,
+      "recall": 1.0,
+      "f1-score": 0.9876543209876543,
+      "support": 40.0
+    },
+    "DevOps & Cloud": {
+      "precision": 0.9523809523809523,
+      "recall": 1.0,
+      "f1-score": 0.975609756097561,
+      "support": 40.0
+    },
+    "Product Management": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 40.0
+    },
+    "Software Engineering": {
+      "precision": 1.0,
+      "recall": 0.925,
+      "f1-score": 0.961038961038961,
+      "support": 40.0
+    },
+    "UI/UX Design": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 40.0
+    },
+    "accuracy": 0.9875,
+    "macro avg": {
+      "precision": 0.9879984514130856,
+      "recall": 0.9874999999999999,
+      "f1-score": 0.9873838396873627,
+      "support": 240.0
+    },
+    "weighted avg": {
+      "precision": 0.9879984514130856,
+      "recall": 0.9875,
+      "f1-score": 0.9873838396873628,
+      "support": 240.0
+    }
+  }
+}

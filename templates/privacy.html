@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy{% endblock %}
+{% block content %}
+<h1>Privacy Policy</h1>
+<p>Resume parsing is performed in memory. Uploaded files and pasted text are not written to a database and are not retained after the request completes.</p>
+<p>The Resume Builder stores your draft in your browser's local storage. It stays on this device until you clear site data or remove it. You can download a JSON backup and load it again at any time.</p>
+<p>When you request a resume review, import a file, or download a DOCX, the current document and any job description you enter are sent to the server for that request only. They are processed in memory and are not persisted server-side or written to logs.</p>
+<p>No accounts are required and no third-party analytics or model APIs are used.</p>
+{% if contact_email %}<p>Contact: {{ contact_email }}</p>{% endif %}
+{% endblock %}

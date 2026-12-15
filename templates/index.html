@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Resume Parser | Document Extraction and Domain Classification{% endblock %}
+
+{% block content %}
+<section class="intro-block">
+  <div class="intro-text">
+    <h1>Resume Parser</h1>
+    <p>
+      Upload a PDF, DOCX, or TXT resume to extract contact fields, skills, education,
+      work history, and named entities, and classify the resume into a job domain.
+    </p>
+  </div>
+  {% if metrics %}
+  <dl class="model-summary" aria-label="Cross-validation benchmark">
+    <div>
+      <dt>Training Set</dt>
+      <dd>{{ metrics.dataset_size }} resumes</dd>
+    </div>
+    <div>
+      <dt>{{ metrics.cv_folds }}-Fold CV Accuracy</dt>
+      <dd>{{ "%.1f"|format(metrics.cv_accuracy * 100) }}%</dd>
+    </div>
+    <div>
+      <dt>Classifier</dt>
+      <dd>{{ metrics.selected_model.replace('_', ' ').title() }}</dd>
+    </div>
+  </dl>
+  {% endif %}
+</section>
+
+<div class="workspace-grid">
+  <section class="panel">
+    <h2>Input Resume</h2>
+    <form id="parseForm">
+      <label class="dropzone" for="fileInput" id="dropzone">
+        <input type="file" id="fileInput" name="file" accept=".pdf,.docx,.txt" hidden>
+        <span class="drop-title" id="fileLabel">Select a PDF, DOCX, or TXT file, or drop it here</span>
+        <span class="drop-hint">Maximum size: 10 MB</span>
+      </label>
+
+      <div class="field-label-row">
+        <label for="resumeText">Or paste plain resume text</label>
+      </div>
+      <textarea id="resumeText" rows="12" placeholder="Paste resume text here..."></textarea>
+
+      <div class="form-actions">
+        <div class="sample-group">
+          <span class="sample-label">Examples:</span>
+          <button type="button" class="btn-secondary" data-sample="ds">Data Science</button>
+          <button type="button" class="btn-secondary" data-sample="swe">Software Eng</button>
+          <button type="button" class="btn-secondary" data-sample="sec">Cybersecurity</button>
+        </div>
+        <button type="submit" class="btn-primary" id="submitBtn">Parse Resume</button>
+      </div>
+      <p class="error-msg" id="errorMsg" hidden></p>
+    </form>
+  </section>
+
+  <section class="panel" id="resultsCard">
+    <div class="empty-state" id="emptyState">
+      <h2>Extracted Output</h2>
+      <p>Submit a file or paste resume text to inspect parsed fields and domain predictions.</p>
+    </div>
+
+    <div id="resultsContent" hidden>
+      <div class="domain-summary">
+        <div>
+          <span class="field-caption">Predicted Job Domain</span>
+          <h2 id="predictedDomain">None</h2>
+        </div>
+        <div class="confidence-readout">
+          <span class="field-caption">Model Score</span>
+          <strong id="predictedConfidence">0.0%</strong>
+        </div>
+      </div>
+
+      <div class="result-section">
+        <h3>Domain Probabilities</h3>
+        <div id="probBars" class="prob-bars"></div>
+      </div>
+
+      <div class="result-section">
+        <h3>Contact Details</h3>
+        <div id="contactGrid" class="contact-grid"></div>
+      </div>
+
+      <div class="result-section">
+        <h3>Matched Skills (<span id="skillCount">0</span>)</h3>
+        <div id="skillsContainer" class="skills-groups"></div>
+      </div>
+
+      <div class="split-columns">
+        <div class="result-section">
+          <h3>Experience (<span id="expYears">0</span> yrs estimated)</h3>
+          <div id="experienceList" class="entry-list"></div>
+        </div>
+        <div class="result-section">
+          <h3>Education</h3>
+          <div id="educationList" class="entry-list"></div>
+        </div>
+      </div>
+
+      <div class="result-section">
+        <h3>Named Entities (spaCy NER)</h3>
+        <div id="nerContainer" class="ner-grid"></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

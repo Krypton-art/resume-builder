@@ -1,0 +1,27 @@
+.builder-grid { display: grid; grid-template-columns: minmax(280px, 420px) 1fr; gap: 24px; align-items: start; }
+@media (max-width: 900px) { .builder-grid { grid-template-columns: 1fr; } }
+.builder-intro, .bottom { margin-bottom: 18px; }
+.builder-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.builder-actions button, .file-label { border: 1px solid #444; background: #fff; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+.notice { background: #fff3cd; border: 1px solid #e0c36e; padding: 10px 12px; margin-bottom: 12px; border-radius: 4px; }
+.editor { border: 1px solid #ddd; padding: 16px; border-radius: 6px; max-height: 80vh; overflow-y: auto; }
+.editor fieldset { border: 1px solid #e5e5e5; margin-bottom: 16px; padding: 12px; }
+.editor label { display: block; font-size: 0.9rem; margin-top: 8px; }
+.editor input, .editor textarea { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #ccc; border-radius: 3px; }
+.editor textarea { min-height: 64px; }
+.entry-actions { display: flex; gap: 8px; margin-top: 10px; }
+.paper { background: #fff; color: #111; padding: 32px; min-height: 600px; border: 1px solid #ccc; }
+.paper h1, .paper h2, .paper h3 { margin: 0 0 8px; }
+.paper h2 { font-size: 1rem; text-transform: uppercase; border-bottom: 1px solid #999; margin-top: 18px; }
+.paper p { margin: 4px 0; }
+.paper ul { margin: 4px 0 12px; padding-left: 20px; }
+.issue { border-left: 4px solid #c77; background: #fff7f7; padding: 6px 10px; margin-bottom: 6px; font-size: 0.9rem; }
+.score { font-weight: 700; margin-bottom: 8px; }
+#preview .flash { outline: 2px solid #e74c3c; }
+@page { margin: 18mm; }
+@media print {
+  .site-header, .site-footer, .builder-intro, .builder-actions, .editor, .notice, #review-panel { display: none !important; }
+  .builder-grid { display: block; }
+  .paper { border: 0; padding: 0; min-height: 0; }
+  .paper h2, .paper li, .entry { break-inside: avoid; }
+}

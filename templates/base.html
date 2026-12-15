@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Resume Parser{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  {% if custom_domain %}
+  <link rel="canonical" href="https://{{ custom_domain }}{{ request.path }}">
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('index') }}" class="brand">
+        <img src="{{ url_for('static', filename='favicon.svg') }}" alt="Resume Parser icon" width="22" height="22">
+        <span>Resume Parser</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="{{ url_for('index') }}">Parser</a>
+        <a href="{{ url_for('builder') }}">Builder</a>
+        <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+        <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-meta">
+        <span>Resume Parser</span>
+        {% if custom_domain %}
+        <span class="sep">|</span>
+        <span>Domain: {{ custom_domain }}</span>
+        {% else %}
+        <span class="sep">|</span>
+        <span>Local preview (connect custom domain via APP_DOMAIN before launch)</span>
+        {% endif %}
+      </div>
+      <div class="footer-links">
+        <a href="{{ url_for('privacy') }}">Privacy Policy</a>
+        <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+      </div>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

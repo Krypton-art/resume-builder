@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Resume Builder{% endblock %}
+{% block content %}
+<section class="builder-intro">
+  <h1>Resume Builder</h1>
+  <p>Import a parsed resume or start from a blank draft. Your draft stays in this browser.</p>
+  <div class="builder-actions">
+    <button type="button" data-action="new">New resume</button>
+    <label class="file-label">Import parsed resume <input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
+    <button type="button" data-action="download">Download JSON</button>
+    <label class="file-label">Load JSON <input type="file" id="load-json" accept="application/json"></label>
+  </div>
+</section>
+<div id="storage-warning" class="notice" hidden></div>
+<div id="tab-warning" class="notice" hidden>
+  Draft changed in another tab. <button type="button" data-action="reload-tab">Reload</button>
+  <button type="button" data-action="keep-mine">Keep mine</button>
+</div>
+<div class="builder-grid">
+  <form id="editor" class="editor"></form>
+  <section class="preview-wrap">
+    <div id="review-panel" aria-live="polite"></div>
+    <article id="preview" class="paper"></article>
+  </section>
+</div>
+<div class="builder-actions bottom">
+  <button type="button" data-action="print">Print / Save PDF</button>
+  <button type="button" data-action="docx">Download DOCX</button>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ url_for('static', filename='builder/main.js') }}?v={{ asset_version }}"></script>
+{% endblock %}
