@@ -398,6 +398,26 @@ def test_education_ignores_coursework_and_keeps_school_year():
     assert entries[1]["year"] == "2018"
 
 
+EDU_SPLIT_LINES_RESUME = """Jane Doe
+jane.doe@example.com
+
+EDUCATION
+Bachelor of Technology in Computer Science
+Expected June 2026
+Institute of Technology
+CGPA: 7.7/10.0
+"""
+
+
+def test_education_pairs_split_degree_lines_and_detail_lines():
+    entries = parse_resume(EDU_SPLIT_LINES_RESUME)["education"]
+    assert len(entries) == 1
+    assert "Bachelor of Technology" in (entries[0]["degree"] or "")
+    assert entries[0]["institution"] == "Institute of Technology"
+    assert entries[0]["year"] == "2026"
+    assert entries[0]["gpa"] == "7.7/10.0"
+
+
 def test_builtin_sample_resumes_in_app_js_still_parse():
     source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
     samples_block = source.split("const SAMPLES = {", 1)[1].split("};", 1)[0]

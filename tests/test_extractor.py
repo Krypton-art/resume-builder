@@ -101,6 +101,19 @@ def test_extract_pdf_two_column_reading_order():
     assert lines.index("LeftTwo") < lines.index("RightOne")
 
 
+def test_extract_pdf_single_column_keeps_merged_lines():
+    pymupdf = pytest.importorskip("pymupdf")
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((50, 100), "Bachelor of Technology", fontsize=11)
+    page.insert_text((300, 100), "Expected June 2026", fontsize=11)
+    text = extract_text_from_bytes(doc.tobytes(), "resume.pdf")
+    assert "Bachelor of Technology" in text
+    assert "Expected June 2026" in text
+    # Single-column pages keep legacy merged-line extraction.
+    assert any("Bachelor of Technology" in line and "Expected June 2026" in line for line in text.splitlines())
+
+
 def test_extract_pdf_image_only_raises_scanned_error():
     with pytest.raises(ScannedPdfError, match="scanned"):
         extract_text_from_bytes(_image_only_pdf(), "resume.pdf")
