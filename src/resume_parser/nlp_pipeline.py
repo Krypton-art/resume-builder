@@ -622,7 +622,9 @@ def _extract_summary(summary_lines: list[str]) -> str:
     return " ".join(" ".join(summary_lines).split())
 
 
-_PROJECT_LINK_RE = re.compile(r"((?:https?://)?(?:www\.)?[\w.-]+\.[a-z]{2,}(?:/[^\s|]*)?)", re.I)
+_PROJECT_LINK_RE = re.compile(
+    r"((?:https?://[^\s|]+)|(?:(?:www\.)?[\w.-]+\.[a-z]{2,}/[^\s|]*))", re.I
+)
 
 
 def _extract_projects(project_lines: list[str]) -> list[dict[str, Any]]:
@@ -648,7 +650,15 @@ def _extract_projects(project_lines: list[str]) -> list[dict[str, Any]]:
                 link = link_m.group(1).rstrip(".,)\"'")
                 if not link.lower().startswith(("http://", "https://")):
                     link = f"https://{link}"
-        current = {"name": name.strip(), "link": link, "bullets": []}
+        name = name.strip()
+        # Wrapped titles: consecutive non-bullet lines before any bullet belong
+        # to the same project.
+        if current is not None and not current["bullets"]:
+            current["name"] = f"{current['name']} {name}".strip()
+            if link and not current["link"]:
+                current["link"] = link
+            continue
+        current = {"name": name, "link": link, "bullets": []}
         entries.append(current)
     return entries
 
@@ -667,8 +677,12 @@ def _extract_certifications(cert_lines: list[str]) -> list[dict[str, str]]:
         issuer = ""
         sep_m = re.search(r"\s+(?:[-|–—]\s+|by\s+)", cleaned)
         if sep_m:
-            name = cleaned[:sep_m.start()].strip()
-            issuer = cleaned[sep_m.end():].strip(" |-–—")
+            candidate_name = cleaned[:sep_m.start()].strip()
+            candidate_issuer = cleaned[sep_m.end():].strip(" |-–—")
+            # Long comma lists after the separator are descriptions, not issuers.
+            if candidate_issuer and "," not in candidate_issuer and len(candidate_issuer.split()) <= 5:
+                name = candidate_name
+                issuer = candidate_issuer
         if name:
             results.append({"name": name, "issuer": issuer, "year": year})
     return results
