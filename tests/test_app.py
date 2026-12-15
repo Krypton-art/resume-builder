@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 from docx import Document
 
 from app import create_app
+from resume_parser.classifier import ResumeDomainClassifier
 
 
 def test_health_index_and_metrics_endpoints():
@@ -46,6 +48,32 @@ def test_health_index_and_metrics_endpoints():
     css = res_css.data.decode("utf-8")
     assert "gradient" not in css.lower()
     assert "999px" not in css
+
+
+def test_health_reports_unloaded_model_when_model_missing(tmp_path):
+    app = create_app(model_path=tmp_path / "missing.joblib", metrics_path=tmp_path / "metrics.json")
+    res = app.test_client().get("/api/health")
+    assert res.status_code == 200
+    assert res.get_json()["model_loaded"] is False
+
+
+def test_classifier_trains_lazily_on_first_predict(tmp_path):
+    dataset = Path(__file__).resolve().parents[1] / "data" / "resumes_dataset.csv"
+    classifier = ResumeDomainClassifier(
+        model_path=tmp_path / "model.joblib",
+        metrics_path=tmp_path / "metrics.json",
+        dataset_path=dataset,
+    )
+    assert classifier.is_ready() is False
+
+    out = classifier.predict(
+        "Data Scientist with Python, SQL, machine learning, statistics, "
+        "pandas modeling and experimentation experience."
+    )
+    assert out["predicted_domain"]
+    assert out["probabilities"]
+    assert classifier.is_ready() is True
+    assert (tmp_path / "model.joblib").exists()
 
 
 def test_custom_domain_canonical_and_footer(monkeypatch):
