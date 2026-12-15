@@ -5,6 +5,7 @@ import io
 from typing import Any
 
 from docx import Document
+from docx.enum.text import WD_TAB_ALIGNMENT
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -86,27 +87,42 @@ def _add_section(doc: Document, entries: list[dict[str, Any]], formatter):
         formatter(doc, entry)
 
 
-def _apply_modern_styling(doc: Document) -> None:
-    """Restyle headings/margins for the Modern template (text parity unchanged)."""
-    accent = RGBColor(0x1D, 0x5F, 0xD8)
-    ink = RGBColor(0x16, 0x28, 0x3F)
-    section = doc.sections[0]
-    section.top_margin = Inches(0.6)
-    section.bottom_margin = Inches(0.6)
-    section.left_margin = Inches(0.6)
-    section.right_margin = Inches(0.6)
+def _apply_template_styling(doc: Document, accent: RGBColor, ink: RGBColor, name_size: int, heading_size: int) -> None:
+    """Style name/headings/body runs to mirror the on-screen paper."""
+    normal = doc.styles["Normal"]
+    normal.font.name = "Calibri"
+    normal.font.size = Pt(10.5)
+    normal.font.color.rgb = ink
+    normal.paragraph_format.space_after = Pt(2)
+    normal.paragraph_format.line_spacing = 1.05
     for paragraph in doc.paragraphs:
         style_name = paragraph.style.name if paragraph.style else ""
         for run in paragraph.runs:
             run.font.name = "Calibri"
             if style_name == "Title":
-                run.font.size = Pt(26)
+                run.font.size = Pt(name_size)
                 run.font.color.rgb = ink
                 run.bold = True
             elif style_name == "Heading 1":
-                run.font.size = Pt(13)
+                run.font.size = Pt(heading_size)
                 run.font.color.rgb = accent
                 run.bold = True
+
+
+def _apply_modern_styling(doc: Document) -> None:
+    """Restyle headings/margins for the Modern template (text parity unchanged)."""
+    section = doc.sections[0]
+    section.top_margin = Inches(0.6)
+    section.bottom_margin = Inches(0.6)
+    section.left_margin = Inches(0.6)
+    section.right_margin = Inches(0.6)
+    _apply_template_styling(
+        doc,
+        accent=RGBColor(0x1D, 0x5F, 0xD8),
+        ink=RGBColor(0x16, 0x28, 0x3F),
+        name_size=26,
+        heading_size=13,
+    )
 
 
 def build_docx(document: Any, template: Any = "classic") -> bytes:
@@ -123,12 +139,22 @@ def build_docx(document: Any, template: Any = "classic") -> bytes:
         target.add_paragraph(data["summary"])
 
     def experience(target, entry):
-        line = " - ".join(v for v in (entry["role"], entry["company"], entry["location"]) if v)
-        if line:
-            target.add_paragraph(line)
+        parts = [v for v in (entry["role"], entry["company"], entry["location"]) if v]
         dates = " - ".join(v for v in (entry["start"], entry["end"]) if v)
-        if dates:
-            target.add_paragraph(dates)
+        if parts or dates:
+            paragraph = target.add_paragraph()
+            if parts:
+                role_run = paragraph.add_run(parts[0])
+                role_run.bold = True
+                if len(parts) > 1:
+                    paragraph.add_run(" | " + " | ".join(parts[1:]))
+            if dates:
+                if parts:
+                    paragraph.add_run("\t")
+                    paragraph.paragraph_format.tab_stops.add_tab_stop(
+                        Inches(6.5), WD_TAB_ALIGNMENT.RIGHT
+                    )
+                paragraph.add_run(dates)
         for bullet in entry["bullets"]:
             if bullet.strip():
                 target.add_paragraph(bullet, style="List Bullet")
@@ -144,7 +170,8 @@ def build_docx(document: Any, template: Any = "classic") -> bytes:
         if entry["name"] or entry["link"]:
             paragraph = target.add_paragraph()
             if entry["name"]:
-                paragraph.add_run(entry["name"])
+                name_run = paragraph.add_run(entry["name"])
+                name_run.bold = True
             if entry["link"]:
                 if entry["name"]:
                     paragraph.add_run(" - ")
@@ -178,6 +205,14 @@ def build_docx(document: Any, template: Any = "classic") -> bytes:
 
     if template_name == "modern":
         _apply_modern_styling(doc)
+    else:
+        _apply_template_styling(
+            doc,
+            accent=RGBColor(0x0F, 0x76, 0x6E),
+            ink=RGBColor(0x1C, 0x2A, 0x3D),
+            name_size=22,
+            heading_size=11,
+        )
 
     buffer = io.BytesIO()
     doc.save(buffer)

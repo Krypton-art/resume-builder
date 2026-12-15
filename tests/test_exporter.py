@@ -92,7 +92,9 @@ def test_build_docx_unknown_template_falls_back_to_classic():
 
 
 def test_build_docx_classic_template_matches_preview_styling():
-    with zipfile.ZipFile(io.BytesIO(build_docx(sample_doc()))) as zf:
+    doc_data = sample_doc()
+    doc_data["experience"][0].update({"start": "2020", "end": "2024"})
+    with zipfile.ZipFile(io.BytesIO(build_docx(doc_data))) as zf:
         xml = zf.read("word/document.xml").decode("utf-8")
     # Teal section headings like the on-screen paper.
     assert "0F766E" in xml
