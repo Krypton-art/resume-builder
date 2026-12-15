@@ -463,6 +463,8 @@ def _extract_education(edu_lines: list[str], full_text: str) -> list[dict[str, s
             line for line in all_lines
             if (
                 _DEGREE_RE.search(line)
+                or _GPA_RE.search(line)
+                or line.lower().startswith(("cgpa", "gpa", "percentage"))
                 or any(
                     _is_institution(re.sub(r"\(\d{4}\)", "", part).strip())
                     for part in re.split(r"[,|]", line)
@@ -472,36 +474,40 @@ def _extract_education(edu_lines: list[str], full_text: str) -> list[dict[str, s
             and not line.startswith(("-", "•", "*"))
         ]
 
-    # A degree line and an institution line are one qualification, in either order.
+    # Degree and institution lines form one qualification, in either order,
+    # possibly with intervening lines such as "Expected June 2026". Trailing
+    # detail lines (CGPA, percentages) attach to the preceding entry.
+    def _is_detail_line(text: str) -> bool:
+        return bool(_GPA_RE.search(text)) or text.lower().startswith(
+            ("cgpa", "gpa", "percentage")
+        )
+
     merged: list[str] = []
     index = 0
     while index < len(lines):
         line = lines[index]
         degree = _DEGREE_RE.search(line)
         institution = _institution_from_line(line, nlp)
-        if index + 1 < len(lines):
-            next_line = lines[index + 1]
-            next_degree = _DEGREE_RE.search(next_line)
-            next_institution = _institution_from_line(next_line, nlp)
-            if (
-                not institution
-                and next_institution
-                and not next_degree
-                and (degree or _YEAR_RE.search(line))
-            ):
-                merged.append(f"{line}, {next_line}")
-                index += 2
-                continue
-            if (
-                institution
-                and not degree
-                and not next_institution
-                and (next_degree or _YEAR_RE.search(next_line))
-            ):
-                merged.append(f"{line}, {next_line}")
-                index += 2
-                continue
-        merged.append(line)
+        paired_to: int | None = None
+        partners = range(index + 1, min(index + 3, len(lines)))
+        if not institution and (degree or _YEAR_RE.search(line)):
+            for j in partners:
+                if _institution_from_line(lines[j], nlp) and not _DEGREE_RE.search(lines[j]):
+                    paired_to = j
+                    break
+        elif institution and not degree:
+            for j in partners:
+                if _DEGREE_RE.search(lines[j]) and not _institution_from_line(lines[j], nlp):
+                    paired_to = j
+                    break
+        if paired_to is not None:
+            merged.append(", ".join(lines[index:paired_to + 1]))
+            index = paired_to + 1
+            continue
+        if merged and _is_detail_line(line) and not degree and not institution:
+            merged[-1] = f"{merged[-1]}, {line}"
+        else:
+            merged.append(line)
         index += 1
 
     results: list[dict[str, str | None]] = []

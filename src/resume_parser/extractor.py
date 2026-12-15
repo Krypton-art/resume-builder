@@ -51,11 +51,14 @@ def _find_gutter(lines: list[_Line], page_width: float) -> tuple[float, float] |
     return gutter_left, gutter_right
 
 
-def _order_lines(lines: list[_Line], page_width: float) -> list[_Line]:
-    """Order extracted lines column-first when a two-column layout is detected."""
+def _order_lines(lines: list[_Line], page_width: float) -> tuple[list[_Line], bool]:
+    """Order lines column-first when a two-column layout is detected.
+
+    Returns the ordered lines and whether column ordering was applied.
+    """
     gutter = _find_gutter(lines, page_width)
     if not gutter:
-        return sorted(lines, key=_line_sort_key)
+        return sorted(lines, key=_line_sort_key), False
 
     gutter_left, gutter_right = gutter
     spanning: list[_Line] = []
@@ -81,18 +84,20 @@ def _order_lines(lines: list[_Line], page_width: float) -> list[_Line]:
         spanning_before
         + sorted(left, key=_line_sort_key)
         + sorted(right, key=_line_sort_key)
-        + spanning_after
+        + spanning_after,
+        True,
     )
 
 
-def _extract_with_pymupdf(data: bytes) -> str | None:
-    """Extract layout-ordered text with PyMuPDF, or None if unavailable."""
+def _extract_with_pymupdf(data: bytes) -> tuple[str, bool] | None:
+    """Extract text with PyMuPDF; second value flags any two-column page."""
     try:
         import pymupdf
     except ImportError:
         return None
 
     page_texts: list[str] = []
+    any_columns = False
     with pymupdf.open(stream=data, filetype="pdf") as doc:
         for page in doc:
             lines: list[_Line] = []
@@ -106,22 +111,37 @@ def _extract_with_pymupdf(data: bytes) -> str | None:
                     if text:
                         x0, y0, x1, y1 = line["bbox"]
                         lines.append((x0, y0, x1, y1, text))
-            ordered = _order_lines(lines, page.rect.width)
+            ordered, used_columns = _order_lines(lines, page.rect.width)
+            any_columns = any_columns or used_columns
             page_texts.append("\n".join(text for *_bbox, text in ordered))
-    return "\n".join(page_texts)
+    return "\n".join(page_texts), any_columns
+
+
+def _extract_with_pypdf(data: bytes) -> str:
+    reader = PdfReader(io.BytesIO(data))
+    pages = [page.extract_text() or "" for page in reader.pages]
+    return "\n".join(pages)
 
 
 def extract_text_from_pdf_bytes(data: bytes) -> str:
-    """Extract text from raw PDF bytes, layout-aware via PyMuPDF when available."""
-    text: str | None = None
+    """Extract text from raw PDF bytes.
+
+    Multi-column pages use PyMuPDF's column-ordered lines; all other pages
+    keep the legacy pypdf extraction, whose merged lines the parser's
+    heuristics were validated against.
+    """
+    candidate: tuple[str, bool] | None = None
     try:
-        text = _extract_with_pymupdf(data)
+        candidate = _extract_with_pymupdf(data)
     except Exception:
-        text = None
-    if text is None:
-        reader = PdfReader(io.BytesIO(data))
-        pages = [page.extract_text() or "" for page in reader.pages]
-        text = "\n".join(pages)
+        candidate = None
+
+    if candidate is not None and candidate[1] and candidate[0].strip():
+        text = candidate[0]
+    else:
+        text = _extract_with_pypdf(data)
+        if not text.strip() and candidate is not None:
+            text = candidate[0]
 
     cleaned = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     if not cleaned:
