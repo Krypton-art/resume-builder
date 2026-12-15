@@ -91,6 +91,19 @@ def test_index_has_build_from_scratch_cta_and_builder_handoff_button():
     assert "Open in Builder" in html
 
 
+def test_builder_has_undo_redo_and_named_draft_controls():
+    app = create_app()
+    client = app.test_client()
+    html = client.get("/builder").data.decode("utf-8")
+
+    assert 'id="draft-select"' in html
+    assert 'data-action="undo"' in html
+    assert 'data-action="redo"' in html
+    assert 'data-action="draft-new"' in html
+    assert 'data-action="draft-rename"' in html
+    assert 'data-action="draft-delete"' in html
+
+
 def test_parser_and_builder_share_handoff_key_and_storage_flow():
     app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")

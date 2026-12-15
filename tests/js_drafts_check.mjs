@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+
+class MockStorage {
+  constructor() { this.map = new Map() }
+  getItem(key) { return this.map.has(key) ? this.map.get(key) : null }
+  setItem(key, value) { this.map.set(key, String(value)) }
+  removeItem(key) { this.map.delete(key) }
+}
+
+globalThis.localStorage = new MockStorage()
+
+const store = await import('../static/builder/store.js')
+
+const loaded = store.load()
+assert.equal(loaded.ok, true)
+
+// First save creates a single named draft derived from the contact name.
+store.replaceDocument({ version: 1, contact: { name: 'Ada Lovelace', email: 'ada@example.com' } })
+assert.equal(store.save().ok, true)
+let drafts = store.listDrafts()
+assert.equal(drafts.length, 1)
+assert.equal(drafts[0].name, 'Ada Lovelace')
+const firstId = store.getCurrentDraftId()
+assert.equal(drafts[0].id, firstId)
+
+// Creating a second draft switches to a blank document.
+const secondId = store.createDraft('Second Draft')
+assert.equal(store.getDocument().contact.name, '')
+assert.equal(store.listDrafts().length, 2)
+
+// Switching back restores the first draft.
+assert.equal(store.switchDraft(firstId), true)
+assert.equal(store.getDocument().contact.name, 'Ada Lovelace')
+
+// Renaming sticks across later saves.
+store.renameDraft(firstId, 'Main Resume')
+store.save()
+drafts = store.listDrafts()
+assert.equal(drafts.find(d => d.id === firstId).name, 'Main Resume')
+
+// Undo/redo: rapid same-field edits coalesce into a single step.
+store.replaceDocument({ version: 1, contact: { name: 'Base' } })
+store.update('contact.name', 'A')
+store.update('contact.name', 'AB')
+assert.equal(store.getDocument().contact.name, 'AB')
+assert.equal(store.canUndo(), true)
+assert.equal(store.undo(), true)
+assert.equal(store.getDocument().contact.name, 'Base')
+assert.equal(store.canRedo(), true)
+assert.equal(store.redo(), true)
+assert.equal(store.getDocument().contact.name, 'AB')
+
+// Structural replaces are undoable too.
+store.replaceDocument({ version: 1, contact: { name: 'Replaced' } })
+assert.equal(store.getDocument().contact.name, 'Replaced')
+assert.equal(store.undo(), true)
+assert.equal(store.getDocument().contact.name, 'AB')
+
+// Deleting a non-current draft keeps the current one.
+assert.equal(store.deleteDraft(secondId), true)
+assert.equal(store.listDrafts().length, 1)
+
+// Deleting the last draft leaves a fresh blank one.
+assert.equal(store.deleteDraft(firstId), true)
+assert.equal(store.listDrafts().length, 1)
+assert.notEqual(store.getCurrentDraftId(), firstId)
+assert.equal(store.getDocument().contact.name, '')
+
+console.log('JS drafts/undo check passed')
