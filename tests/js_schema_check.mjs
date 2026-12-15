@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const root = new URL('../', import.meta.url)
-const { normalizeDocument } = await import(pathToFileURL(new URL('static/builder/schema.js', root).pathname).href)
-const fixture = JSON.parse(readFileSync(new URL('tests/fixtures/resume_v1.json', root), 'utf8'))
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const { normalizeDocument } = await import(
+  pathToFileURL(path.join(root, 'static', 'builder', 'schema.js')).href
+)
+const fixture = JSON.parse(readFileSync(path.join(root, 'tests', 'fixtures', 'resume_v1.json'), 'utf8'))
 const out = normalizeDocument(fixture)
 const checks = [
   out.contact.website === '',
