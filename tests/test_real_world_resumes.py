@@ -24,7 +24,12 @@ CASES = [
                 "linkedin": "linkedin.com/in/marcusreed",
                 "github": "github.com/marcusreed",
             },
-            "education": {"institution": "University of Texas at Austin", "gpa": None},
+            "education": {
+                "degree": "Bachelor of Science in Computer Science",
+                "institution": "University of Texas at Austin",
+                "year": "2018",
+                "gpa": None,
+            },
         },
     ),
     (
@@ -38,7 +43,12 @@ CASES = [
                 "linkedin": None,
                 "github": "https://github.com/priyanair",
             },
-            "education": {"institution": "National Institute of Technology", "gpa": "8.4/10.0"},
+            "education": {
+                "degree": "Master of Technology in Information Systems",
+                "institution": "National Institute of Technology",
+                "year": "2017",
+                "gpa": "8.4/10.0",
+            },
         },
     ),
     (
@@ -52,7 +62,12 @@ CASES = [
                 "linkedin": "linkedin.com/in/elenavasquez",
                 "github": None,
             },
-            "education": {"institution": "School of Visual Arts", "gpa": None},
+            "education": {
+                "degree": "Bachelor of Arts in Design",
+                "institution": "School of Visual Arts",
+                "year": "2016",
+                "gpa": None,
+            },
         },
     ),
     (
@@ -67,7 +82,9 @@ CASES = [
                 "github": "https://github.com/Krypton-art",
             },
             "education": {
-                "institution": "Institute of Technical Education and Research",
+                "degree": "Bachelor of Technology in Computer Science",
+                "institution": "Institute of Technical Education and Research (ITER)",
+                "year": "2020",
                 "gpa": "7.7/10.0",
             },
         },
@@ -83,7 +100,12 @@ CASES = [
                 "linkedin": None,
                 "github": "https://github.com/renee-codes",
             },
-            "education": {"institution": "University of Munich", "gpa": "1.7/2.0"},
+            "education": {
+                "degree": "Master of Science in Computer Science",
+                "institution": "University of Munich",
+                "year": "2019",
+                "gpa": "1.7/2.0",
+            },
         },
     ),
 ]
@@ -100,11 +122,12 @@ def _assert_expected(parsed: dict, expected: dict) -> None:
         assert contact[key] == value, f"contact.{key}"
 
     wanted = expected["education"]
-    assert any(
-        wanted["institution"] in (entry["institution"] or "")
-        and entry["gpa"] == wanted["gpa"]
-        for entry in parsed["education"]
-    ), f"education entry for {wanted['institution']!r}: {parsed['education']}"
+    assert len(parsed["education"]) == 1, parsed["education"]
+    entry = parsed["education"][0]
+    assert entry["degree"] == wanted["degree"]
+    assert entry["institution"] == wanted["institution"]
+    assert entry["year"] == wanted["year"]
+    assert entry["gpa"] == wanted["gpa"]
 
 
 @pytest.mark.parametrize(("filename", "expected"), CASES)
