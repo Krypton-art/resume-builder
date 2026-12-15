@@ -248,6 +248,26 @@ D.A.V Public School
 """
 
 
+COMPLETENESS_RESUME = """Jane Doe
+jane.doe@example.com
+
+SUMMARY
+Machine learning engineer building NLP pipelines with Python.
+Second sentence about APIs.
+
+PROJECTS
+Resume Classifier Service | https://github.com/example/resume-classifier
+- Built a Flask classifier API.
+- Added spaCy NER extraction.
+Portfolio Website
+- Built a personal site with React.
+
+CERTIFICATIONS
+AWS Certified Cloud Practitioner - Amazon | 2023
+Google Data Analytics Certificate 2022
+"""
+
+
 def test_preprocess_strips_urls_emails_and_stopwords():
     cleaned = preprocess_text("Email test@example.com at https://example.com with Python and the Flask")
     assert "example.com" not in cleaned
@@ -416,6 +436,37 @@ def test_education_pairs_split_degree_lines_and_detail_lines():
     assert entries[0]["institution"] == "Institute of Technology"
     assert entries[0]["year"] == "2026"
     assert entries[0]["gpa"] == "7.7/10.0"
+
+
+def test_parse_resume_extracts_summary_projects_and_certifications():
+    parsed = parse_resume(COMPLETENESS_RESUME)
+
+    assert parsed["summary"] == (
+        "Machine learning engineer building NLP pipelines with Python. "
+        "Second sentence about APIs."
+    )
+
+    projects = parsed["projects"]
+    assert len(projects) == 2
+    assert projects[0]["name"] == "Resume Classifier Service"
+    assert projects[0]["link"] == "https://github.com/example/resume-classifier"
+    assert projects[0]["bullets"] == ["Built a Flask classifier API.", "Added spaCy NER extraction."]
+    assert projects[1]["name"] == "Portfolio Website"
+    assert projects[1]["link"] == ""
+    assert projects[1]["bullets"] == ["Built a personal site with React."]
+
+    certifications = parsed["certifications"]
+    assert len(certifications) == 2
+    assert certifications[0] == {
+        "name": "AWS Certified Cloud Practitioner",
+        "issuer": "Amazon",
+        "year": "2023",
+    }
+    assert certifications[1] == {
+        "name": "Google Data Analytics Certificate",
+        "issuer": "",
+        "year": "2022",
+    }
 
 
 def test_builtin_sample_resumes_in_app_js_still_parse():
