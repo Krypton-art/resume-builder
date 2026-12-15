@@ -104,6 +104,19 @@ def test_builder_has_undo_redo_and_named_draft_controls():
     assert 'data-action="draft-delete"' in html
 
 
+def test_ci_workflow_pinned_requirements_and_badge():
+    workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "pytest -q" in workflow
+    assert "js_drafts_check.mjs" in workflow
+
+    requirements = (ROOT / "requirements.txt").read_text(encoding="utf-8")
+    for package in ("flask", "scikit-learn", "spacy", "pymupdf"):
+        assert any(line.startswith(f"{package}==") for line in requirements.splitlines())
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "actions/workflows/ci.yml/badge.svg" in readme
+
+
 def test_parser_and_builder_share_handoff_key_and_storage_flow():
     app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
     main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
