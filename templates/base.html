@@ -9,6 +9,7 @@
   <link rel="canonical" href="https://{{ custom_domain }}{{ request.path }}">
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
   <header class="site-header">

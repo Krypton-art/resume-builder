@@ -27,7 +27,7 @@ from resume_builder.schema import normalize_document  # noqa: E402
 
 JSON_BODY_CAP = 256 * 1024
 JD_CAP = 20 * 1024
-ASSET_VERSION = "1"
+ASSET_VERSION = "2"
 
 
 def create_app(

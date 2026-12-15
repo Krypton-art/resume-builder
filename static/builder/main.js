@@ -12,11 +12,14 @@ const preview = document.getElementById('preview')
 const reviewPanel = document.getElementById('review-panel')
 const warning = document.getElementById('storage-warning')
 const tabWarning = document.getElementById('tab-warning')
-const jdInput = document.createElement('textarea')
-jdInput.placeholder = 'Job description (optional)'
-jdInput.rows = 3
-jdInput.style.width = '100%'
-reviewPanel.before(jdInput)
+const jdInput = document.getElementById('job-description')
+
+function el(tag, text, className) {
+  const node = document.createElement(tag)
+  if (text != null) node.textContent = String(text)
+  if (className) node.className = className
+  return node
+}
 
 let previewQueued = false
 let saveTimer = null
@@ -30,7 +33,41 @@ function showWarning(message) {
 
 function clearReviewState() {
   highlight = new Set()
+  reviewPanel.replaceChildren(el('p', 'Checks run automatically as you edit.', 'review-empty'))
+}
+
+function metric(label, value, variant) {
+  const box = el('div', null, variant ? `metric metric--${variant}` : 'metric')
+  box.append(el('span', label), el('strong', value))
+  return box
+}
+
+function renderReview(result) {
   reviewPanel.replaceChildren()
+  const metrics = el('div', null, 'review-metrics')
+  metrics.append(metric('Resume score', `${result.score} / 100`, 'score'))
+  if (result.keywordMatch) {
+    const match = result.keywordMatch
+    metrics.append(metric('Keyword match', `${match.score}%`, match.score >= 70 ? 'good' : 'warn'))
+    metrics.append(metric('Missing keywords', String(match.missing.length)))
+  }
+  const warnings = result.issues.filter(issue => issue.severity === 'warn').length
+  metrics.append(metric('To fix', String(warnings), warnings ? 'warn' : 'good'))
+  reviewPanel.append(metrics)
+
+  if (!result.issues.length) {
+    reviewPanel.append(el('p', 'No issues found. Give the draft a final read before exporting.', 'review-empty'))
+    return
+  }
+  const list = el('ul', null, 'issue-list')
+  for (const issue of result.issues) {
+    const row = el('li', null, 'issue-row')
+    const variant = issue.severity === 'warn' ? 'warn' : 'info'
+    row.append(el('span', issue.severity === 'warn' ? 'Fix' : 'Tip', `issue-tag issue-tag--${variant}`))
+    row.append(el('span', issue.message))
+    list.append(row)
+  }
+  reviewPanel.append(list)
 }
 
 function paint(doc) {
@@ -64,17 +101,7 @@ async function runReview() {
   if (!result) return
   if (result.revision !== undefined && result.revision !== getRevision()) return
   highlight = new Set(result.issues.map(issue => issue.path))
-  reviewPanel.replaceChildren()
-  const score = document.createElement('div')
-  score.className = 'score'
-  score.textContent = `Resume score: ${result.score}/100`
-  reviewPanel.append(score)
-  for (const issue of result.issues) {
-    const row = document.createElement('div')
-    row.className = 'issue'
-    row.textContent = `${issue.severity}: ${issue.message}`
-    reviewPanel.append(row)
-  }
+  renderReview(result)
   queuePaint(getDocument())
 }
 
@@ -211,6 +238,7 @@ window.addEventListener('storage', event => {
 })
 
 const loaded = load()
+clearReviewState()
 renderEditor(getDocument(), editor)
 paint(getDocument())
 if (loaded.loaded) {

@@ -1,31 +1,60 @@
 {% extends "base.html" %}
 {% block title %}Resume Builder{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='builder.css') }}?v={{ asset_version }}">
+{% endblock %}
 {% block content %}
-<section class="builder-intro">
-  <h1>Resume Builder</h1>
-  <p>Import a parsed resume or start from a blank draft. Your draft stays in this browser.</p>
-  <div class="builder-actions">
-    <button type="button" data-action="new">New resume</button>
-    <label class="file-label">Import parsed resume <input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
-    <button type="button" data-action="download">Download JSON</button>
-    <label class="file-label">Load JSON <input type="file" id="load-json" accept="application/json"></label>
-  </div>
-</section>
-<div id="storage-warning" class="notice" hidden></div>
-<div id="tab-warning" class="notice" hidden>
-  Draft changed in another tab. <button type="button" data-action="reload-tab">Reload</button>
-  <button type="button" data-action="keep-mine">Keep mine</button>
-</div>
-<div class="builder-grid">
-  <form id="editor" class="editor"></form>
-  <section class="preview-wrap">
-    <div id="review-panel" aria-live="polite"></div>
-    <article id="preview" class="paper"></article>
+<div class="builder-shell">
+  <section class="workspace-head">
+    <div class="workspace-title">
+      <span class="eyebrow">Document workspace</span>
+      <h1>Resume Builder</h1>
+      <p>Refine your draft, check it against a role, then export. Your draft stays in this browser.</p>
+    </div>
+    <div class="workspace-actions">
+      <button type="button" class="btn btn-primary" data-action="print">Print / Save PDF</button>
+      <button type="button" class="btn btn-secondary" data-action="docx">Download DOCX</button>
+    </div>
   </section>
-</div>
-<div class="builder-actions bottom">
-  <button type="button" data-action="print">Print / Save PDF</button>
-  <button type="button" data-action="docx">Download DOCX</button>
+
+  <div class="toolbar" role="toolbar" aria-label="Draft actions">
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-quiet" data-action="new">New resume</button>
+      <label class="btn btn-quiet file-btn">Import parsed resume<input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-quiet" data-action="download">Download JSON</button>
+      <label class="btn btn-quiet file-btn">Load JSON<input type="file" id="load-json" accept="application/json"></label>
+    </div>
+  </div>
+
+  <div id="storage-warning" class="notice" hidden></div>
+  <div id="tab-warning" class="notice" hidden>
+    Draft changed in another tab.
+    <button type="button" class="btn btn-inline" data-action="reload-tab">Reload</button>
+    <button type="button" class="btn btn-inline" data-action="keep-mine">Keep mine</button>
+  </div>
+
+  <div class="builder-grid">
+    <section class="editor-pane" aria-labelledby="editor-heading">
+      <div class="pane-head">
+        <h2 id="editor-heading">Edit content</h2>
+        <span class="pane-note">Saved locally as you type</span>
+      </div>
+      <form id="editor" class="editor"></form>
+    </section>
+
+    <section class="preview-pane" aria-label="Resume preview and review">
+      <div class="review-dock">
+        <label class="jd-label" for="job-description">Job description <span>optional</span></label>
+        <textarea id="job-description" class="jd-input" rows="2" placeholder="Paste a job description to check keyword match"></textarea>
+        <div id="review-panel" class="review-panel" aria-live="polite"></div>
+      </div>
+      <div class="paper-wrap">
+        <article id="preview" class="paper" aria-label="Resume document preview"></article>
+      </div>
+    </section>
+  </div>
 </div>
 {% endblock %}
 {% block scripts %}
