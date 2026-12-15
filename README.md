@@ -1,5 +1,7 @@
 # Resume Parser with Machine Learning
 
+[![CI](https://github.com/Krypton-art/resume-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/Krypton-art/resume-builder/actions/workflows/ci.yml)
+
 A local-first resume parser and builder built with Python, Flask, scikit-learn, NLTK, and spaCy. Upload a PDF, DOCX, or TXT resume to extract structured fields and classify its job domain, then refine it in a browser builder with deterministic job-description matching and DOCX/PDF export. No accounts, no database, and no server-side resume storage: drafts live in your browser, and the server only transforms data transiently on request.
 
 ## Screenshots
