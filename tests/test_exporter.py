@@ -34,6 +34,50 @@ def test_build_docx_returns_reopenable_bytes():
     assert "EXPERIENCE" in text
 
 
+def test_build_docx_contact_and_project_links_are_hyperlinks():
+    doc_data = sample_doc()
+    doc_data["contact"].update({
+        "linkedin": "https://linkedin.com/in/ada",
+        "github": "https://github.com/ada",
+    })
+    doc_data["projects"] = [{
+        "id": "p1",
+        "name": "Engine",
+        "link": "https://github.com/ada/engine",
+        "bullets": ["Built it."],
+    }]
+
+    reopened = Document(io.BytesIO(build_docx(doc_data)))
+    targets = {
+        rel.target_ref
+        for rel in reopened.part.rels.values()
+        if rel.reltype.endswith("hyperlink")
+    }
+    assert {
+        "mailto:ada@example.com",
+        "https://linkedin.com/in/ada",
+        "https://github.com/ada",
+        "https://example.com",
+        "https://github.com/ada/engine",
+    } <= targets
+
+    with zipfile.ZipFile(io.BytesIO(build_docx(doc_data))) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert "https://github.com/ada/engine" in xml
+
+
+def test_build_docx_drops_unsafe_link_schemes():
+    doc_data = sample_doc()
+    doc_data["contact"]["website"] = "javascript:alert(1)"
+    reopened = Document(io.BytesIO(build_docx(doc_data)))
+    targets = {
+        rel.target_ref
+        for rel in reopened.part.rels.values()
+        if rel.reltype.endswith("hyperlink")
+    }
+    assert not any(target.startswith("javascript:") for target in targets)
+
+
 def test_export_filename_fallback_and_whitelist():
     assert export_filename("") == "Resume.docx"
     assert export_filename("Ada/LOVELACE<script>") == "AdaLOVELACEscript.docx"
