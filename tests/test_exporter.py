@@ -91,6 +91,15 @@ def test_build_docx_unknown_template_falls_back_to_classic():
     assert "1D5FD8" not in xml
 
 
+def test_build_docx_classic_template_matches_preview_styling():
+    with zipfile.ZipFile(io.BytesIO(build_docx(sample_doc()))) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    # Teal section headings like the on-screen paper.
+    assert "0F766E" in xml
+    # Experience dates pushed to the right margin with a tab stop.
+    assert 'w:val="right"' in xml
+
+
 def test_export_filename_fallback_and_whitelist():
     assert export_filename("") == "Resume.docx"
     assert export_filename("Ada/LOVELACE<script>") == "AdaLOVELACEscript.docx"
