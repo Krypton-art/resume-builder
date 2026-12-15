@@ -30,9 +30,12 @@ def test_weak_bullet_creates_issue_with_stable_id_path():
 
 
 def test_keyword_match_when_job_description_present():
-    result = review_document(doc_with_bullet("Built APIs with Python."), "We need Python and SQL.")
+    result = review_document(
+        doc_with_bullet("Built APIs with Python."),
+        "We need Python and Docker.",
+    )
     assert "Python" in result["keywordMatch"]["matched"]
-    assert "SQL" in result["keywordMatch"]["matched"]
+    assert "Docker" in result["keywordMatch"]["missing"]
 
 
 def test_score_without_job_description_is_renormalized():
