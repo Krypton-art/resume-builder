@@ -27,6 +27,20 @@ M.S. in Data Science, Indian Institute of Technology Delhi (2021) | GPA: 3.88/4.
 """
 
 
+GLYPH_HEADER_RESUME = """ARUNKUMAR MENON
+♂phone  +91 90000 12345 |✉ arunkumar.menon@example.com |/github Krypton-art |♂¶ap-¶arker Riverton, California
+
+PROFESSIONAL SUMMARY
+Machine Learning engineer building NLP pipelines with Python, scikit-learn, NLTK, and spaCy.
+
+SKILLS
+Machine Learning, Python, Flask
+
+EDUCATION
+Bachelor of Technology in Computer Science, ITER University (2026) | CGPA: 7.7/10.0
+"""
+
+
 def test_preprocess_strips_urls_emails_and_stopwords():
     cleaned = preprocess_text("Email test@example.com at https://example.com with Python and the Flask")
     assert "example.com" not in cleaned
@@ -58,3 +72,12 @@ def test_parse_resume_extracts_contact_skills_education_experience_and_ner():
     assert parsed["experience"]["estimated_years"] >= 4
     assert "entities" in parsed
     assert "ORG" in parsed["entities"]
+
+
+def test_contact_name_and_location_come_from_header_not_body_ner():
+    parsed = parse_resume(GLYPH_HEADER_RESUME)
+    contact = parsed["contact"]
+
+    assert contact["name"] == "ARUNKUMAR MENON"
+    assert contact["location"] == "Riverton, California"
+    assert contact["email"] == "arunkumar.menon@example.com"
