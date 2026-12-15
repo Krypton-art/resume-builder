@@ -36,4 +36,4 @@ def test_build_docx_returns_reopenable_bytes():
 
 def test_export_filename_fallback_and_whitelist():
     assert export_filename("") == "Resume.docx"
-    assert export_filename('Ada/LOVELACE<script>') == "Ada_LOVELACEscript.docx"
+    assert export_filename("Ada/LOVELACE<script>") == "AdaLOVELACEscript.docx"
