@@ -1,0 +1,17 @@
+Renée Müller
+München, Germany
++49 89 12345678 | renee.mueller@example.com | github renee-codes
+
+SUMMARY
+Software engineer based in Europe.
+
+SKILLS
+Python, Java, SQL
+
+EDUCATION
+Master of Science in Computer Science
+University of Munich, 2019, GPA: 1.7/2.0
+
+EXPERIENCE
+Software Engineer | Helios Systems (2020 - Present)
+- Developed backend services.

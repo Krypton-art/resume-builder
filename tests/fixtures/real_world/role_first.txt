@@ -1,0 +1,18 @@
+CURRICULUM VITAE
+Elena Vasquez
+14 Oak Street, Austin, TX
++1 512 555 0188 | elena.vasquez@example.com | linkedin.com/in/elenavasquez
+
+PROFILE
+Full-stack developer with five years of experience.
+
+SKILLS
+JavaScript, React, Node.js, SQL
+
+EDUCATION
+Bachelor of Arts in Design
+School of Visual Arts, 2016
+
+EXPERIENCE
+Frontend Developer | Bright Labs (2017 - 2022)
+- Built accessible React interfaces.

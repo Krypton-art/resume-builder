@@ -1,0 +1,15 @@
+Priya Nair | Bengaluru, India | +91 98450 11223 | priya.nair@example.com | github priyanair
+
+SUMMARY
+Data engineer focused on reliable pipelines and analytics.
+
+SKILLS
+Python, SQL, Airflow, Spark
+
+EDUCATION
+Master of Technology in Information Systems
+National Institute of Technology, 2017, CGPA: 8.4/10.0
+
+EXPERIENCE
+Data Engineer | Meridian Analytics (2018 - Present)
+- Built Airflow pipelines for daily reporting.

@@ -1,0 +1,18 @@
+MARCUS REED
+Austin, TX | (512) 555-0148 | marcus.reed@example.com
+linkedin.com/in/marcusreed | github.com/marcusreed
+
+PROFESSIONAL SUMMARY
+Backend engineer with six years of experience building reliable APIs and data services.
+
+TECHNICAL SKILLS
+Python, Django, PostgreSQL, Docker, AWS, REST APIs
+
+EDUCATION
+Bachelor of Science in Computer Science
+University of Texas at Austin, 2018
+
+EXPERIENCE
+Software Engineer | Northwind Systems (2019 - Present)
+- Built REST APIs with Django and PostgreSQL.
+- Deployed containerized services with Docker on AWS.

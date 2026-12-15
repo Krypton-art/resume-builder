@@ -1,0 +1,16 @@
+ARJUN MEHTA
+♂phone  +91 90000 12345 |✉ arjun.mehta@example.com |/github Krypton-art |♂¶ap-¶arker Pune, Maharashtra
+
+SUMMARY
+Machine learning engineer with four years of experience.
+
+SKILLS
+Python, scikit-learn, Flask
+
+EDUCATION
+Bachelor of Technology in Computer Science
+Institute of Technical Education and Research (ITER), 2020, CGPA: 7.7/10.0
+
+PROJECTS
+Classifier service | Flask, scikit-learn
+- Built a text classification API.
