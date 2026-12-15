@@ -17,7 +17,6 @@ from resume_parser.classifier import (  # noqa: E402
     DEFAULT_METRICS_PATH,
     DEFAULT_MODEL_PATH,
     ResumeDomainClassifier,
-    train_and_evaluate,
 )
 from resume_parser.extractor import UnsupportedFormatError, extract_text_from_bytes  # noqa: E402
 from resume_parser.nlp_pipeline import parse_resume  # noqa: E402
@@ -45,10 +44,13 @@ def create_app(
     contact_email = os.environ.get("CONTACT_EMAIL", "").strip() or None
 
     dataset_path = _ROOT / "data" / "resumes_dataset.csv"
-    if not Path(model_path).exists() and dataset_path.exists():
-        train_and_evaluate(dataset_path=dataset_path, model_path=model_path, metrics_path=metrics_path)
-
-    classifier = ResumeDomainClassifier(model_path=model_path)
+    # Training is deferred to the first prediction (see ResumeDomainClassifier)
+    # so startup stays fast on a fresh clone without a trained model.
+    classifier = ResumeDomainClassifier(
+        model_path=model_path,
+        metrics_path=metrics_path,
+        dataset_path=dataset_path,
+    )
 
     def _load_metrics() -> dict:
         if Path(metrics_path).exists():
@@ -142,7 +144,7 @@ def create_app(
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "model_loaded": True})
+        return jsonify({"status": "ok", "model_loaded": classifier.is_ready()})
 
     @app.get("/api/metrics")
     def metrics():

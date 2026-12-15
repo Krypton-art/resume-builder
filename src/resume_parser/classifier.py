@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -162,14 +163,65 @@ def train_and_evaluate(
 
 
 class ResumeDomainClassifier:
-    """Wrapper around a trained scikit-learn resume classification pipeline."""
+    """Wrapper around a trained scikit-learn resume classification pipeline.
 
-    def __init__(self, model_path: str | Path = DEFAULT_MODEL_PATH):
+    Loading is lazy: an existing model file is loaded eagerly, but training a
+    missing model is deferred to the first prediction so app startup stays
+    fast (see ``/api/health`` for readiness).
+    """
+
+    def __init__(
+        self,
+        model_path: str | Path = DEFAULT_MODEL_PATH,
+        metrics_path: str | Path = DEFAULT_METRICS_PATH,
+        dataset_path: str | Path | None = None,
+    ):
         self.model_path = Path(model_path)
-        self.pipeline: Pipeline = joblib.load(self.model_path)
+        self.metrics_path = Path(metrics_path)
+        if dataset_path is None:
+            dataset_path = self.model_path.resolve().parents[2] / "data" / "resumes_dataset.csv"
+        self.dataset_path = Path(dataset_path)
+        self._lock = threading.Lock()
+        self.pipeline: Pipeline | None = None
+        if self.model_path.exists():
+            try:
+                self.pipeline = joblib.load(self.model_path)
+            except Exception:
+                self.pipeline = None
+
+    def is_ready(self) -> bool:
+        """Return True when a trained pipeline is loaded in memory."""
+        return self.pipeline is not None
+
+    def _ensure_loaded(self) -> bool:
+        if self.pipeline is not None:
+            return True
+        with self._lock:
+            if self.pipeline is not None:
+                return True
+            if self.model_path.exists():
+                try:
+                    self.pipeline = joblib.load(self.model_path)
+                    return True
+                except Exception:
+                    pass
+            if self.dataset_path.exists():
+                try:
+                    train_and_evaluate(
+                        dataset_path=self.dataset_path,
+                        model_path=self.model_path,
+                        metrics_path=self.metrics_path,
+                    )
+                    self.pipeline = joblib.load(self.model_path)
+                    return True
+                except Exception:
+                    return False
+            return False
 
     def predict(self, text: str) -> dict[str, Any]:
         """Predict job domain and return sorted probability scores."""
+        if not self._ensure_loaded() or self.pipeline is None:
+            return {"predicted_domain": "Unknown", "confidence": 0.0, "probabilities": []}
         probs = self.pipeline.predict_proba([text])[0]
         classes = [str(c) for c in self.pipeline.classes_]
         ranked = sorted(
