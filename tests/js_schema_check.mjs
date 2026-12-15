@@ -16,6 +16,11 @@ const draft = normalizeEditorDocument({
   contact: { website: 'https', linkedin: 'javascript:alert(1)' },
   skills: [],
 })
+const bareLinks = normalizeDocument({
+  version: 1,
+  contact: { linkedin: 'linkedin.com/in/ada', github: 'github.com/ada', website: 'www.example.com' },
+  projects: [{ name: 'P', link: 'github.com/ada/engine', bullets: [] }],
+})
 const checks = [
   out.contact.website === '',
   !out.summary.includes('\u0000'),
@@ -23,6 +28,10 @@ const checks = [
   out.skills[0].category === 'Languages',
   draft.contact.website === 'https',
   draft.contact.linkedin === '',
+  bareLinks.contact.linkedin === 'https://linkedin.com/in/ada',
+  bareLinks.contact.github === 'https://github.com/ada',
+  bareLinks.contact.website === 'https://www.example.com',
+  bareLinks.projects[0].link === 'https://github.com/ada/engine',
 ]
 if (!checks.every(Boolean)) {
   console.error('JS schema parity check failed', out)

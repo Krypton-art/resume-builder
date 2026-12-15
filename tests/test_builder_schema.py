@@ -45,6 +45,23 @@ def test_control_chars_and_unsafe_links_are_sanitized():
     assert out["projects"][0]["link"] == ""
 
 
+def test_bare_domain_urls_get_https_prefix():
+    doc = minimal_doc(
+        contact={
+            "name": "Ada",
+            "linkedin": "linkedin.com/in/ada",
+            "github": "github.com/ada",
+            "website": "www.example.com",
+        },
+        projects=[{"id": "p1", "name": "P", "link": "github.com/ada/engine", "bullets": []}],
+    )
+    out = normalize_document(doc)
+    assert out["contact"]["linkedin"] == "https://linkedin.com/in/ada"
+    assert out["contact"]["github"] == "https://github.com/ada"
+    assert out["contact"]["website"] == "https://www.example.com"
+    assert out["projects"][0]["link"] == "https://github.com/ada/engine"
+
+
 def test_missing_and_duplicate_ids_are_repaired():
     doc = minimal_doc(
         experience=[
