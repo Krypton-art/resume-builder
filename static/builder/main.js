@@ -10,6 +10,7 @@ import {
 } from './store.js'
 
 const HANDOFF_KEY = 'resume-builder:handoff-v1'
+const TEMPLATE_KEY = 'resume-builder-template-v1'
 
 const editor = document.getElementById('editor')
 const preview = document.getElementById('preview')
@@ -18,6 +19,7 @@ const warning = document.getElementById('storage-warning')
 const tabWarning = document.getElementById('tab-warning')
 const jdInput = document.getElementById('job-description')
 const draftSelect = document.getElementById('draft-select')
+const templateSelect = document.getElementById('template-select')
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -102,13 +104,38 @@ function renderReview(result) {
   reviewPanel.append(list)
 }
 
+function getTemplate() {
+  try {
+    return localStorage.getItem(TEMPLATE_KEY) === 'modern' ? 'modern' : 'classic'
+  } catch {
+    return 'classic'
+  }
+}
+
+function applyTemplate() {
+  const template = getTemplate()
+  preview.classList.toggle('template-modern', template === 'modern')
+  if (templateSelect) templateSelect.value = template
+}
+
+function updatePageFit() {
+  const warningEl = document.getElementById('page-fit-warning')
+  if (!warningEl) return
+  const width = preview.clientWidth
+  // Printable text area is roughly 1.4x taller than wide (A4/Letter with
+  // 18mm margins); the on-screen paper uses the same proportion.
+  warningEl.hidden = !(width > 0 && preview.scrollHeight > width * 1.4)
+}
+
 function paint(doc) {
+  applyTemplate()
   renderDocument(doc, preview)
   for (const path of highlight) {
     const [section, id] = path.split('.')
     const node = preview.querySelector(`[data-entry-id="${CSS.escape(id)}"]`)
     if (node) node.classList.add('flash')
   }
+  updatePageFit()
 }
 
 function queuePaint(doc) {
@@ -232,10 +259,14 @@ document.querySelector('[data-action="draft-delete"]').addEventListener('click',
   deleteDraft(current.id)
   jdInput.value = ''
 })
+templateSelect.addEventListener('change', () => {
+  try { localStorage.setItem(TEMPLATE_KEY, templateSelect.value) } catch { /* ignore */ }
+  paint(getDocument())
+})
 document.querySelector('[data-action="print"]').addEventListener('click', () => window.print())
 document.querySelector('[data-action="docx"]').addEventListener('click', async () => {
   try {
-    const blob = await exportDocx(getDocument())
+    const blob = await exportDocx(getDocument(), getTemplate())
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `${(getDocument().contact.name || 'Resume').replace(/[^A-Za-z0-9 _-]/g, '') || 'Resume'}.docx`

@@ -8,6 +8,7 @@ from docx import Document
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
 
 from resume_builder.schema import normalize_document, safe_resume_filename
 
@@ -85,7 +86,33 @@ def _add_section(doc: Document, entries: list[dict[str, Any]], formatter):
         formatter(doc, entry)
 
 
-def build_docx(document: Any) -> bytes:
+def _apply_modern_styling(doc: Document) -> None:
+    """Restyle headings/margins for the Modern template (text parity unchanged)."""
+    accent = RGBColor(0x1D, 0x5F, 0xD8)
+    ink = RGBColor(0x16, 0x28, 0x3F)
+    section = doc.sections[0]
+    section.top_margin = Inches(0.6)
+    section.bottom_margin = Inches(0.6)
+    section.left_margin = Inches(0.6)
+    section.right_margin = Inches(0.6)
+    for paragraph in doc.paragraphs:
+        style_name = paragraph.style.name if paragraph.style else ""
+        for run in paragraph.runs:
+            run.font.name = "Calibri"
+            if style_name == "Title":
+                run.font.size = Pt(26)
+                run.font.color.rgb = ink
+                run.bold = True
+            elif style_name == "Heading 1":
+                run.font.size = Pt(13)
+                run.font.color.rgb = accent
+                run.bold = True
+
+
+def build_docx(document: Any, template: Any = "classic") -> bytes:
+    template_name = str(template or "classic").lower()
+    if template_name not in {"classic", "modern"}:
+        template_name = "classic"
     data = normalize_document(document)
     doc = Document()
     doc.add_heading(data["contact"]["name"] or "Resume", level=0)
@@ -148,6 +175,9 @@ def build_docx(document: Any) -> bytes:
         if data[key]:
             doc.add_heading(title, level=1)
             _add_section(doc, data[key], formatters[key])
+
+    if template_name == "modern":
+        _apply_modern_styling(doc)
 
     buffer = io.BytesIO()
     doc.save(buffer)

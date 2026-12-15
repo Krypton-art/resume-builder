@@ -121,7 +121,7 @@ def create_app(
         except ValueError as err:
             code = str(err).split(":", 1)[0]
             return _json_error(code, "Document failed validation.", 400)
-        data = build_docx(doc)
+        data = build_docx(doc, template=payload.get("template"))
         filename = export_filename(doc["contact"]["name"])
         headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"}
         return Response(data, mimetype="application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers=headers)

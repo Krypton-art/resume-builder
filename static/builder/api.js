@@ -24,11 +24,11 @@ export async function review(document, jd, revision) {
   }
 }
 
-export async function exportDocx(document) {
+export async function exportDocx(document, template = 'classic') {
   const res = await fetch('/api/export/docx', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ document }),
+    body: JSON.stringify({ document, template }),
   })
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))

@@ -29,6 +29,11 @@
       <label class="btn btn-quiet file-btn">Import parsed resume<input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
     </div>
     <div class="toolbar-group">
+      <label class="draft-label" for="template-select">Template</label>
+      <select id="template-select" class="draft-select" aria-label="Resume template">
+        <option value="classic">Classic</option>
+        <option value="modern">Modern</option>
+      </select>
       <button type="button" class="btn btn-quiet" data-action="download">Download JSON</button>
       <label class="btn btn-quiet file-btn">Load JSON<input type="file" id="load-json" accept="application/json"></label>
     </div>
@@ -56,6 +61,7 @@
         <textarea id="job-description" class="jd-input" rows="2" placeholder="Paste a job description to check keyword match"></textarea>
         <div id="review-panel" class="review-panel" aria-live="polite"></div>
       </div>
+      <p id="page-fit-warning" class="page-fit-warning" hidden>Content may spill past one printed page. Consider trimming bullets or sections.</p>
       <div class="paper-wrap">
         <article id="preview" class="paper" aria-label="Resume document preview"></article>
       </div>
