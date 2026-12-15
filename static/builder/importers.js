@@ -32,6 +32,16 @@ export function parseToDocument(payload) {
     year: entry.year || '',
     gpa: entry.gpa || '',
   }))
+  const projects = (parsed.projects || []).map(entry => ({
+    name: entry.name || '',
+    link: entry.link || '',
+    bullets: (entry.bullets || []).filter(Boolean),
+  }))
+  const certifications = (parsed.certifications || []).map(entry => ({
+    name: entry.name || '',
+    issuer: entry.issuer || '',
+    year: entry.year || '',
+  }))
   return normalizeDocument({
     version: 1,
     contact: {
@@ -42,8 +52,11 @@ export function parseToDocument(payload) {
       linkedin: contact.linkedin || '',
       github: contact.github || '',
     },
+    summary: parsed.summary || '',
     experience,
     education,
+    projects,
     skills,
+    certifications,
   })
 }

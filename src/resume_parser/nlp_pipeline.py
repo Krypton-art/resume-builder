@@ -618,6 +618,62 @@ def _extract_experience(exp_lines: list[str], full_text: str) -> dict[str, Any]:
     }
 
 
+def _extract_summary(summary_lines: list[str]) -> str:
+    return " ".join(" ".join(summary_lines).split())
+
+
+_PROJECT_LINK_RE = re.compile(r"((?:https?://)?(?:www\.)?[\w.-]+\.[a-z]{2,}(?:/[^\s|]*)?)", re.I)
+
+
+def _extract_projects(project_lines: list[str]) -> list[dict[str, Any]]:
+    entries: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for raw_line in project_lines:
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line[0] in "-•*":
+            bullet = line.lstrip("-•* ").strip()
+            if bullet and current is not None:
+                current["bullets"].append(bullet)
+            continue
+
+        name = line
+        link = ""
+        parts = re.split(r"\s*(?:\||—|–)\s*|\s-\s+", line, maxsplit=1)
+        if len(parts) == 2:
+            name = parts[0].strip()
+            link_m = _PROJECT_LINK_RE.search(parts[1])
+            if link_m:
+                link = link_m.group(1).rstrip(".,)\"'")
+                if not link.lower().startswith(("http://", "https://")):
+                    link = f"https://{link}"
+        current = {"name": name.strip(), "link": link, "bullets": []}
+        entries.append(current)
+    return entries
+
+
+def _extract_certifications(cert_lines: list[str]) -> list[dict[str, str]]:
+    results: list[dict[str, str]] = []
+    for raw_line in cert_lines:
+        line = raw_line.strip().lstrip("-•* ").strip()
+        if not line:
+            continue
+        years = _YEAR_RE.findall(line)
+        year = years[-1] if years else ""
+        cleaned = re.sub(r"\(?\b(?:19|20)\d{2}\)?", "", line)
+        cleaned = " ".join(cleaned.split()).strip(" |-–—")
+        name = cleaned
+        issuer = ""
+        sep_m = re.search(r"\s+(?:[-|–—]\s+|by\s+)", cleaned)
+        if sep_m:
+            name = cleaned[:sep_m.start()].strip()
+            issuer = cleaned[sep_m.end():].strip(" |-–—")
+        if name:
+            results.append({"name": name, "issuer": issuer, "year": year})
+    return results
+
+
 def _extract_entities(doc) -> dict[str, list[str]]:
     grouped: dict[str, list[str]] = {"PERSON": [], "ORG": [], "GPE": [], "DATE": []}
     seen: dict[str, set[str]] = {k: set() for k in grouped}
@@ -640,13 +696,19 @@ def parse_resume(text: str) -> dict[str, Any]:
     skills = _extract_skills(doc, text)
     education = _extract_education(sections.get("education", []), text)
     experience = _extract_experience(sections.get("experience", []), text)
+    summary = _extract_summary(sections.get("summary", []))
+    projects = _extract_projects(sections.get("projects", []))
+    certifications = _extract_certifications(sections.get("certifications", []))
     entities = _extract_entities(doc)
 
     return {
         "contact": contact,
+        "summary": summary,
         "skills": skills,
         "education": education,
         "experience": experience,
+        "projects": projects,
+        "certifications": certifications,
         "entities": entities,
         "sections_detected": [k for k, v in sections.items() if v and k != "header"],
         "word_count": len(text.split()),
