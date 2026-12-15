@@ -16,6 +16,10 @@ A resume parsing and job domain classification application built with Python, Fl
   - `GET /terms`: Terms and Conditions page
   - `POST /api/parse`: Multipart file (`file`) or JSON (`{"text": "..."}`) endpoint
   - `GET /api/metrics` and `GET /api/health`
+- **Resume Builder** (`GET /builder`): Browser-only editor with local draft storage, JSON backup/restore, import from the parser, deterministic review with job-description keyword matching, print/PDF output, and DOCX export.
+  - `GET /api/taxonomy`: Shared skill taxonomy and aliases
+  - `POST /api/review`: Score, keyword match, and linter issues for a document
+  - `POST /api/export/docx`: DOCX bytes for the current document
 
 ## Local Development
 
@@ -24,7 +28,9 @@ A resume parsing and job domain classification application built with Python, Fl
 .\.venv\Scripts\python.exe app.py
 ```
 
-Open `http://127.0.0.1:5000` in your browser.
+Open `http://127.0.0.1:5000` in your browser. Use the **Builder** nav link for the editor.
+
+The builder keeps drafts in browser localStorage. It sends the current document and optional job description to the server only when you request import, review, or DOCX export; no resume data is persisted server-side. Run the app only on localhost or a trusted intranet unless you add authentication and transport security.
 
 ## Pre-Launch Custom Domain Configuration
 
