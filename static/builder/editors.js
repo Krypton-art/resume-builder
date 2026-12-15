@@ -90,13 +90,45 @@ function entryList(doc, key, entryName, fields) {
     }
     if (entry.bullets) {
       entry.bullets.forEach((bullet, i) => {
-        grid.append(labeledInput(`Bullet ${i + 1}`, bullet, `${key}.${index}.bullets.${i}`, { multiline: true, wide: true }))
+        const row = document.createElement('div')
+        row.className = 'bullet-row'
+        row.append(labeledInput(`Bullet ${i + 1}`, bullet, `${key}.${index}.bullets.${i}`, { multiline: true, wide: true }))
+        const removeBullet = document.createElement('button')
+        removeBullet.type = 'button'
+        removeBullet.className = 'btn btn-quiet bullet-remove'
+        removeBullet.textContent = 'Remove'
+        removeBullet.dataset.removeBullet = `${key}.${index}.${i}`
+        removeBullet.setAttribute('aria-label', `Remove bullet ${i + 1}`)
+        row.append(removeBullet)
+        grid.append(row)
       })
+      const addBullet = document.createElement('button')
+      addBullet.type = 'button'
+      addBullet.className = 'btn btn-quiet btn-add-bullet'
+      addBullet.textContent = '+ Add bullet'
+      addBullet.dataset.addBullet = `${key}.${index}`
+      grid.append(addBullet)
     }
     if (entry.items) {
       entry.items.forEach((item, i) => {
-        grid.append(labeledInput(`Item ${i + 1}`, item, `${key}.${index}.items.${i}`, { wide: true }))
+        const row = document.createElement('div')
+        row.className = 'bullet-row'
+        row.append(labeledInput(`Item ${i + 1}`, item, `${key}.${index}.items.${i}`, { wide: true }))
+        const removeItem = document.createElement('button')
+        removeItem.type = 'button'
+        removeItem.className = 'btn btn-quiet bullet-remove'
+        removeItem.textContent = 'Remove'
+        removeItem.dataset.removeItem = `${key}.${index}.${i}`
+        removeItem.setAttribute('aria-label', `Remove item ${i + 1}`)
+        row.append(removeItem)
+        grid.append(row)
       })
+      const addItem = document.createElement('button')
+      addItem.type = 'button'
+      addItem.className = 'btn btn-quiet btn-add-bullet'
+      addItem.textContent = '+ Add skill'
+      addItem.dataset.addItem = `${key}.${index}`
+      grid.append(addItem)
     }
     card.append(head, grid)
     list.append(card)

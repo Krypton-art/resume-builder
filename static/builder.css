@@ -296,6 +296,25 @@
   grid-column: 1 / -1;
 }
 
+.bullet-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  grid-column: 1 / -1;
+}
+
+.bullet-row .field {
+  flex: 1;
+}
+
+.bullet-remove {
+  flex: none;
+}
+
+.btn-add-bullet {
+  justify-self: start;
+}
+
 .field > span {
   font-size: 0.7rem;
   font-weight: 600;

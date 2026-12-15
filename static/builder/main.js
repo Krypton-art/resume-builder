@@ -183,8 +183,13 @@ editor.addEventListener('input', event => {
 editor.addEventListener('click', event => {
   const addKey = event.target.dataset.add
   const removePath = event.target.dataset.remove
-  if (!addKey && !removePath) return
+  const addBulletPath = event.target.dataset.addBullet
+  const addItemPath = event.target.dataset.addItem
+  const removeBulletPath = event.target.dataset.removeBullet
+  const removeItemPath = event.target.dataset.removeItem
+  if (!addKey && !removePath && !addBulletPath && !addItemPath && !removeBulletPath && !removeItemPath) return
   const next = structuredClone(getDocument())
+  let focusPath = null
   if (addKey) {
     const templates = {
       experience: { role: '', company: '', location: '', start: '', end: '', current: false, bullets: [''] },
@@ -194,11 +199,40 @@ editor.addEventListener('click', event => {
       certifications: { name: '', issuer: '', year: '' },
     }
     next[addKey].push(templates[addKey])
+  } else if (addBulletPath) {
+    const [key, index] = addBulletPath.split('.')
+    const entry = next[key][Number(index)]
+    entry.bullets.push('')
+    focusPath = `${key}.${index}.bullets.${entry.bullets.length - 1}`
+  } else if (addItemPath) {
+    const [key, index] = addItemPath.split('.')
+    const entry = next[key][Number(index)]
+    entry.items.push('')
+    focusPath = `${key}.${index}.items.${entry.items.length - 1}`
+  } else if (removeBulletPath) {
+    const [key, index, bulletIndex] = removeBulletPath.split('.')
+    const entry = next[key][Number(index)]
+    entry.bullets.splice(Number(bulletIndex), 1)
+    if (entry.bullets.length) {
+      focusPath = `${key}.${index}.bullets.${Math.min(Number(bulletIndex), entry.bullets.length - 1)}`
+    }
+  } else if (removeItemPath) {
+    const [key, index, itemIndex] = removeItemPath.split('.')
+    const entry = next[key][Number(index)]
+    entry.items.splice(Number(itemIndex), 1)
+    if (entry.items.length) {
+      focusPath = `${key}.${index}.items.${Math.min(Number(itemIndex), entry.items.length - 1)}`
+    }
   } else {
     const [key, index] = removePath.split('.')
     next[key].splice(Number(index), 1)
   }
   replaceDocument(next)
+  if (focusPath) {
+    requestAnimationFrame(() => {
+      document.querySelector(`#editor [data-path="${CSS.escape(focusPath)}"]`)?.focus()
+    })
+  }
 })
 
 jdInput.addEventListener('input', scheduleReview)
