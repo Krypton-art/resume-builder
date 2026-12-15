@@ -41,6 +41,28 @@ export function editorUrlValue(value) {
   return text
 }
 
+// Normalize editor state without erasing partial-but-safe URL drafts.
+// The server still applies canonical safeUrl before review/export.
+export function normalizeEditorDocument(document) {
+  const normalized = normalizeDocument({
+    ...document,
+    contact: {
+      ...document?.contact,
+      linkedin: '',
+      github: '',
+      website: '',
+    },
+    projects: (Array.isArray(document?.projects) ? document.projects : []).map(p => ({ ...p, link: '' })),
+  })
+  normalized.contact.linkedin = editorUrlValue(document?.contact?.linkedin)
+  normalized.contact.github = editorUrlValue(document?.contact?.github)
+  normalized.contact.website = editorUrlValue(document?.contact?.website)
+  normalized.projects.forEach((project, i) => {
+    project.link = editorUrlValue(document?.projects?.[i]?.link)
+  })
+  return normalized
+}
+
 function newId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()

@@ -120,6 +120,7 @@ subscribe((doc, meta) => {
   if (meta.type === 'replace' || meta.type === 'structural') {
     renderEditor(doc, editor)
     clearReviewState()
+    paint(doc)
     scheduleReview()
     scheduleSave()
   }
@@ -190,18 +191,23 @@ document.querySelector('[data-action="reload-tab"]').addEventListener('click', (
   jdInput.value = ''
   clearReviewState()
   renderEditor(getDocument(), editor)
+  paint(getDocument())
   tabWarning.hidden = true
   scheduleReview()
 })
 window.addEventListener('storage', event => {
-  if (event.key === STORAGE_KEY && event.newValue) tabWarning.hidden = false
-  if (event.key === STORAGE_KEY && event.newValue && !isDirty()) {
-    const result = load()
-    if (!result.ok) showWarning(result.message)
-    renderEditor(getDocument(), editor)
-    clearReviewState()
-    scheduleReview()
+  if (event.key !== STORAGE_KEY || !event.newValue) return
+  if (isDirty()) {
+    tabWarning.hidden = false
+    return
   }
+  const result = load()
+  if (!result.ok) showWarning(result.message)
+  renderEditor(getDocument(), editor)
+  clearReviewState()
+  paint(getDocument())
+  tabWarning.hidden = true
+  scheduleReview()
 })
 
 const loaded = load()

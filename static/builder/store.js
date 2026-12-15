@@ -1,4 +1,4 @@
-import { editorUrlValue, normalizeDocument } from './schema.js'
+import { editorUrlValue, normalizeDocument, normalizeEditorDocument } from './schema.js'
 
 const KEY = 'resume-builder-document-v1'
 let doc = normalizeDocument({ version: 1 })
@@ -27,7 +27,7 @@ export function update(path, value, { structural = false } = {}) {
   const field = parts.at(-1)
   const urlFields = new Set(['linkedin', 'github', 'website', 'link'])
   target[field] = urlFields.has(field) ? editorUrlValue(value) : value
-  doc = normalizeDocument(next)
+  doc = normalizeEditorDocument(next)
   revision += 1
   dirty = true
   notify({ type: structural ? 'structural' : 'input', path })
