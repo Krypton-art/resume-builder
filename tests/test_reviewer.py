@@ -1,0 +1,46 @@
+"""Reviewer contract tests: RED phase."""
+from __future__ import annotations
+
+import pytest
+
+from resume_builder.reviewer import review_document
+
+
+def doc_with_bullet(bullet: str, **overrides):
+    doc = {
+        "version": 1,
+        "contact": {"name": "Ada", "email": "ada@example.com", "phone": "", "location": ""},
+        "summary": "Engineer",
+        "experience": [{
+            "id": "exp-1", "role": "Engineer", "company": "Acme", "bullets": [bullet],
+        }],
+        "education": [{"id": "edu-1", "degree": "BSc", "institution": "Uni"}],
+        "projects": [],
+        "skills": [{"id": "sk-1", "category": "Languages", "items": ["Python", "SQL"]}],
+        "certifications": [],
+    }
+    doc.update(overrides)
+    return doc
+
+
+def test_weak_bullet_creates_issue_with_stable_id_path():
+    result = review_document(doc_with_bullet("responsible for stuff"), "")
+    paths = [issue["path"] for issue in result["issues"]]
+    assert any(path.startswith("experience.exp-1.bullets.") for path in paths)
+
+
+def test_keyword_match_when_job_description_present():
+    result = review_document(doc_with_bullet("Built APIs with Python."), "We need Python and SQL.")
+    assert "Python" in result["keywordMatch"]["matched"]
+    assert "SQL" in result["keywordMatch"]["matched"]
+
+
+def test_score_without_job_description_is_renormalized():
+    result = review_document(doc_with_bullet("Built APIs with Python."), "")
+    assert result["keywordMatch"] is None
+    assert 0 <= result["score"] <= 100
+
+
+def test_review_is_deterministic():
+    d = doc_with_bullet("Led a team to ship Python services.")
+    assert review_document(d, "Python") == review_document(d, "Python")
