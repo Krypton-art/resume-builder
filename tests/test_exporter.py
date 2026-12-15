@@ -78,6 +78,19 @@ def test_build_docx_drops_unsafe_link_schemes():
     assert not any(target.startswith("javascript:") for target in targets)
 
 
+def test_build_docx_modern_template_styles_headings():
+    with zipfile.ZipFile(io.BytesIO(build_docx(sample_doc(), template="modern"))) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert "Calibri" in xml
+    assert "1D5FD8" in xml
+
+
+def test_build_docx_unknown_template_falls_back_to_classic():
+    with zipfile.ZipFile(io.BytesIO(build_docx(sample_doc(), template="shiny"))) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert "1D5FD8" not in xml
+
+
 def test_export_filename_fallback_and_whitelist():
     assert export_filename("") == "Resume.docx"
     assert export_filename("Ada/LOVELACE<script>") == "AdaLOVELACEscript.docx"

@@ -104,6 +104,27 @@ def test_builder_has_undo_redo_and_named_draft_controls():
     assert 'data-action="draft-delete"' in html
 
 
+def test_builder_has_template_select_and_page_fit_warning():
+    app = create_app()
+    client = app.test_client()
+    html = client.get("/builder").data.decode("utf-8")
+    assert 'id="template-select"' in html
+    assert 'id="page-fit-warning"' in html
+
+
+def test_export_docx_route_accepts_modern_template():
+    import io
+    import zipfile
+
+    app = create_app()
+    client = app.test_client()
+    res = client.post("/api/export/docx", json={"document": minimal_doc(), "template": "modern"})
+    assert res.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(res.data)) as zf:
+        xml = zf.read("word/document.xml").decode("utf-8")
+    assert "1D5FD8" in xml
+
+
 def test_ci_workflow_pinned_requirements_and_badge():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
