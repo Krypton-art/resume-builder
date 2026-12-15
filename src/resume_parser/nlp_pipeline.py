@@ -25,34 +25,170 @@ if _LOCAL_NLTK_DATA.is_dir() and str(_LOCAL_NLTK_DATA) not in nltk.data.path:
 _ALL_SKILLS_LOWER = ALIASES
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-_PHONE_CANDIDATE_RE = re.compile(r"\+?\(?\d[\d\s().-]{7,24}\d")
+_PHONE_CANDIDATE_RE = re.compile(r"(?<!\w)\+?\(?\d[\d \t().-]{7,24}\d(?!\w)")
+_PHONE_DATE_RE = re.compile(
+    r"(?:\b(?:19|20)\d{2}[./-]\d{1,2}\b)|(?:\b\d{1,2}[./-](?:19|20)\d{2}\b)"
+)
 _LINKEDIN_RE = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[A-Za-z0-9_-]+/?", re.I)
-_GITHUB_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9_-]+/?", re.I)
+_GITHUB_RE = re.compile(
+    r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9_-]+/?(?![A-Za-z0-9_/-])",
+    re.I,
+)
 _GITHUB_HANDLE_RE = re.compile(
     r"(?<![\w/])/?github\s*[:/ ]?\s*([A-Za-z0-9][A-Za-z0-9_-]{0,38})(?![\w./-])",
     re.I,
 )
+_GITHUB_PRODUCTS = {
+    "actions", "copilot", "enterprise", "explore", "features", "marketplace",
+    "pages", "pricing", "security", "sponsors", "topics", "trending",
+}
 _PLACE_WORD = r"[A-ZÀ-ÖØ-Þ][\w.'-]*"
 _PLACE_CHAIN_RE = re.compile(
     rf"\b(?:{_PLACE_WORD}(?:\s+{_PLACE_WORD})*\s*,\s*)+{_PLACE_WORD}\b"
 )
-_NON_NAME_HEADERS = {
-    "resume", "curriculum vitae", "cv", "profile", "summary",
-    "objective", "professional summary", "software engineer",
-    "data scientist", "web developer", "engineer", "developer", "manager",
+_ANY_PLACE_WORD = r"[^\W\d_][\w.'-]*"
+_ANY_PLACE_CHAIN_RE = re.compile(
+    rf"\b(?:{_ANY_PLACE_WORD}(?:\s+{_ANY_PLACE_WORD})*\s*,\s*)+{_ANY_PLACE_WORD}\b"
+)
+_NAME_REJECT_WORDS = {
+    "accounting", "administrator", "analyst", "application", "architect",
+    "assistant", "associate", "backend", "business", "chief", "cloud",
+    "computer", "consultant", "contact", "coordinator", "curriculum", "cv",
+    "data", "designer", "developer", "devops", "director", "engineer",
+    "engineering", "europass", "executive", "finance", "founder", "freelancer",
+    "frontend", "full", "graduate", "head", "human", "information", "intern",
+    "junior", "lead", "leader", "learning", "machine", "manager", "marketing",
+    "mobile", "objective", "officer", "operations", "owner", "partner",
+    "personal", "portfolio", "president", "principal", "product", "professor",
+    "profile", "program", "project", "researcher", "resume", "resources",
+    "sales", "scientist", "security", "senior", "software", "solutions",
+    "specialist", "stack", "staff", "student", "summary", "systems", "teacher",
+    "technical", "technology", "vice", "vitae", "web", "web",
+}
+_LOCATION_REJECT_WORDS = _NAME_REJECT_WORDS | {
+    "ai", "amazon", "analytics", "apple", "capgemini", "cognizant",
+    "company", "coordinator", "corp", "corporation", "customer", "cybersecurity",
+    "deloitte", "facebook", "hybrid", "ibm", "inc", "infosys", "limited",
+    "llc", "ltd", "meta", "microsoft", "ml", "netflix", "office", "oracle",
+    "remote", "research", "sap", "support", "tcs", "technologies", "wipro",
+}
+_REGION_CODES = {
+    # US states and DC
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID",
+    "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS",
+    "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK",
+    "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
+    "WI", "WY", "DC",
+    # Canadian provinces and Australian states
+    "AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK",
+    "YT", "NSW", "VIC", "QLD", "TAS", "ACT", "SA",
+    # Common country abbreviations
+    "UK", "US", "USA", "UAE",
+}
+_REGION_NAMES_LOWER = {
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado",
+    "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho",
+    "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana", "maine",
+    "maryland", "massachusetts", "michigan", "minnesota", "mississippi",
+    "missouri", "montana", "nebraska", "nevada", "new hampshire", "new jersey",
+    "new mexico", "new york", "north carolina", "north dakota", "ohio",
+    "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina",
+    "south dakota", "tennessee", "texas", "utah", "vermont", "virginia",
+    "washington", "west virginia", "wisconsin", "wyoming",
+    "district of columbia", "ontario", "quebec", "british columbia", "alberta",
+    "manitoba", "saskatchewan", "nova scotia", "new brunswick",
+    "newfoundland and labrador", "prince edward island",
+    "new south wales", "victoria", "queensland", "tasmania",
+    "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh",
+    "goa", "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka",
+    "kerala", "madhya pradesh", "maharashtra", "manipur", "meghalaya",
+    "mizoram", "nagaland", "odisha", "punjab", "rajasthan", "sikkim",
+    "tamil nadu", "telangana", "tripura", "uttar pradesh", "uttarakhand",
+    "west bengal", "delhi", "jammu and kashmir", "ladakh", "chandigarh",
+    "puducherry", "india", "germany", "united states", "united kingdom",
+    "canada", "australia", "singapore", "united arab emirates", "france",
+    "spain", "italy", "netherlands", "switzerland", "sweden", "norway",
+    "denmark", "finland", "ireland", "portugal", "poland", "belgium",
+    "austria", "czech republic", "czechia", "greece", "turkey", "israel",
+    "saudi arabia", "qatar", "kuwait", "oman", "bahrain", "south africa",
+    "nigeria", "kenya", "egypt", "brazil", "mexico", "argentina", "chile",
+    "colombia", "peru", "china", "japan", "south korea", "korea", "taiwan",
+    "hong kong", "malaysia", "indonesia", "thailand", "vietnam", "philippines",
+    "pakistan", "bangladesh", "sri lanka", "nepal", "new zealand", "russia",
+    "ukraine", "romania", "hungary", "england", "scotland", "wales",
+    "northern ireland",
 }
 
 
-def _find_phone(text: str) -> str | None:
-    """Find an international phone number without matching bare years or scores."""
-    for match in _PHONE_CANDIDATE_RE.finditer(text):
-        candidate = match.group(0).strip(" \t\r\n-.")
-        digits = re.sub(r"\D", "", candidate)
-        if not 10 <= len(digits) <= 15:
-            continue
-        if candidate.startswith("+") or "(" in candidate or any(ch in candidate for ch in " -."):
-            return candidate
+def _find_phone(header_text: str, full_text: str) -> str | None:
+    """Find a phone number in the header first, rejecting date ranges and scores."""
+    for text in (header_text, full_text):
+        for match in _PHONE_CANDIDATE_RE.finditer(text or ""):
+            candidate = match.group(0).strip(" \t\r\n-.")
+            digits = re.sub(r"\D", "", candidate)
+            if not 10 <= len(digits) <= 15:
+                continue
+            if _PHONE_DATE_RE.search(candidate):
+                continue
+            if candidate.startswith("+") or "(" in candidate or any(ch in candidate for ch in " -."):
+                return candidate
+            if candidate.isdigit() and len(digits) == 10:
+                return candidate
     return None
+
+
+def _looks_like_name(text: str) -> bool:
+    text = text.strip()
+    words = text.split()
+    if not 2 <= len(words) <= 4:
+        return False
+    if "@" in text or any(ch.isdigit() for ch in text):
+        return False
+    if not all(ch.isalpha() or ch in " .'-" for ch in text):
+        return False
+    tokens = [re.sub(r"[^a-z]", "", word.lower()) for word in words]
+    return not any(token in _NAME_REJECT_WORDS for token in tokens)
+
+
+def _name_from_first_line(line: str) -> str | None:
+    head = line.split("|")[0].strip()
+    comma_parts = [part.strip() for part in head.split(",")]
+    if (
+        len(comma_parts) == 2
+        and all(len(part.split()) == 1 and part.isalpha() for part in comma_parts)
+        and not any(part.lower() in _NAME_REJECT_WORDS for part in comma_parts)
+    ):
+        return f"{comma_parts[1]} {comma_parts[0]}"
+    candidate = head.split(",")[0].strip()
+    return candidate if _looks_like_name(candidate) else None
+
+
+def _is_region(part: str) -> bool:
+    cleaned = part.strip().rstrip(".")
+    if cleaned.replace(".", "").upper() in _REGION_CODES:
+        return True
+    return cleaned.lower() in _REGION_NAMES_LOWER
+
+
+def _location_from_segment(segment: str) -> str | None:
+    # Prefer capitalized candidates (this also skips PDF glyph debris), then
+    # fall back to lowercase headers such as "bengaluru, india".
+    for pattern in (_PLACE_CHAIN_RE, _ANY_PLACE_CHAIN_RE):
+        for place_m in pattern.finditer(segment):
+            parts = [part.strip() for part in place_m.group(0).split(",") if part.strip()]
+            if len(parts) < 2:
+                continue
+            city, region = parts[-2], parts[-1]
+            words = re.findall(r"[^\W\d_]+", f"{city} {region}".lower(), re.UNICODE)
+            if any(word in _LOCATION_REJECT_WORDS for word in words):
+                continue
+            if not _is_region(region):
+                continue
+            normalized_city = city if city[:1].isupper() else city.title()
+            normalized_region = region if region[:1].isupper() else region.title()
+            return f"{normalized_city}, {normalized_region}"
+    return None
+
 
 _SECTION_HEADERS = {
     "summary": {"summary", "profile", "objective", "about", "professional summary"},
@@ -173,61 +309,69 @@ def _extract_contact(text: str, header_lines: list[str]) -> dict[str, str | None
 
     name: str | None = None
     if header_lines:
-        first_line = header_lines[0].split("|")[0].split(",")[0].strip()
-        words = first_line.split()
-        if (
-            2 <= len(words) <= 4
-            and first_line.lower() not in _NON_NAME_HEADERS
-            and "@" not in first_line
-            and not any(ch.isdigit() for ch in first_line)
-            and all(ch.isalpha() or ch in " .'-" for ch in first_line)
-        ):
-            name = first_line
+        name = _name_from_first_line(header_lines[0])
     if not name and header_doc is not None:
-        for ent in header_doc.ents:
-            if ent.label_ == "PERSON" and len(ent.text.split()) >= 2:
-                # spaCy sometimes merges the following address line into a name.
-                name = ent.text.strip().splitlines()[0].strip()
+        nlp = _get_nlp()
+        # Whole-header NER can miss a name after a title line; per-line NER is
+        # more reliable for short headers like "Europass Curriculum Vitae".
+        for line in header_lines:
+            for ent in nlp(line).ents:
+                if ent.label_ == "PERSON" and len(ent.text.split()) >= 2:
+                    candidate = ent.text.strip()
+                    tokens = [re.sub(r"[^a-z]", "", word.lower()) for word in candidate.split()]
+                    if not any(token in _NAME_REJECT_WORDS for token in tokens):
+                        name = candidate
+                        break
+            if name:
                 break
+        if not name:
+            for ent in header_doc.ents:
+                if ent.label_ == "PERSON" and len(ent.text.split()) >= 2:
+                    # spaCy sometimes merges the following address line into a name.
+                    candidate = ent.text.strip().splitlines()[0].strip()
+                    tokens = [re.sub(r"[^a-z]", "", word.lower()) for word in candidate.split()]
+                    if not any(token in _NAME_REJECT_WORDS for token in tokens):
+                        name = candidate
+                        break
 
     location: str | None = None
-    # Location is usually the trailing field after a "|". Scan those first so a
-    # role like "Data Scientist, ML Engineer | Bengaluru, India" cannot win.
+    # Location is usually the trailing field of the header, so check the bottom
+    # lines and rightmost pipe-separated segments first. Validation rejects roles
+    # and companies such as "Software Engineer, Google".
     segments: list[str] = []
-    for index, line in enumerate(header_lines):
-        parts = line.split("|")
-        if index == 0:
-            segments.extend(parts[1:])
-        else:
-            segments.extend(reversed(parts))
+    for line in reversed(header_lines):
+        segments.extend(reversed(line.split("|")))
     for segment in segments:
-        place_m = _PLACE_CHAIN_RE.search(segment)
-        if not place_m:
-            continue
-        parts = [part.strip() for part in place_m.group(0).split(",")]
-        chosen = parts[-2:]
-        if len(chosen) == 2 and all(part and (part.istitle() or part.isupper()) for part in chosen):
-            # Skip a street prefix: "14 Oak Street, Austin, TX" -> "Austin, TX".
-            location = ", ".join(chosen)
+        location = _location_from_segment(segment)
+        if location:
             break
     if not location and header_doc is not None:
         for ent in header_doc.ents:
             if ent.label_ == "GPE":
-                location = ent.text.strip()
-                break
+                candidate = ent.text.strip()
+                words = re.findall(r"[^\W\d_]+", candidate.lower(), re.UNICODE)
+                if not any(word in _LOCATION_REJECT_WORDS for word in words):
+                    location = candidate
+                    break
 
-    github = github_m.group(0) if github_m else None
+    github = None
+    if header_text:
+        header_github_m = _GITHUB_RE.search(header_text)
+        if header_github_m:
+            github = header_github_m.group(0)
     if not github:
         for line in header_lines:
             handle_m = _GITHUB_HANDLE_RE.search(line)
-            if handle_m:
+            if handle_m and handle_m.group(1).lower() not in _GITHUB_PRODUCTS:
                 github = f"https://github.com/{handle_m.group(1)}"
                 break
+    if not github and github_m:
+        github = github_m.group(0)
 
     return {
         "name": name,
         "email": email_m.group(0) if email_m else None,
-        "phone": _find_phone(text),
+        "phone": _find_phone(header_text, text),
         "linkedin": linkedin_m.group(0) if linkedin_m else None,
         "github": github,
         "location": location,
@@ -265,49 +409,109 @@ def _extract_skills(doc, raw_text: str) -> dict[str, Any]:
     }
 
 
-_INSTITUTION_KEYWORDS = ("university", "institute", "college", "school", "academy")
+_INSTITUTION_KEYWORDS_RE = re.compile(r"\b(?:university|institute|college|school|academy)\b", re.I)
+_INSTITUTION_ABBREV = {
+    "aiims", "berkeley", "bits", "brown", "caltech", "cambridge", "columbia",
+    "cornell", "dartmouth", "eth", "epfl", "harvard", "iim", "iit", "iiit",
+    "iisc", "mit", "nit", "ntu", "nus", "nyu", "oxford", "penn", "princeton",
+    "stanford", "ucl", "ucla", "upenn", "yale",
+}
 
 
 def _is_institution(text: str) -> bool:
-    return any(keyword in text.lower() for keyword in _INSTITUTION_KEYWORDS)
+    """Return True for an institution name, never for a degree title itself."""
+    if not text or _DEGREE_RE.search(text):
+        return False
+    if _INSTITUTION_KEYWORDS_RE.search(text):
+        return True
+    tokens = {token.lower() for token in re.findall(r"[A-Za-z]+", text)}
+    return bool(tokens & _INSTITUTION_ABBREV)
+
+
+def _institution_from_line(line: str, nlp) -> str | None:
+    parts = [part.strip() for part in re.split(r"[,|]", line) if part.strip()]
+    for part in parts:
+        cleaned = re.sub(r"\(\d{4}\)", "", part).strip()
+        if _is_institution(cleaned):
+            return cleaned
+
+    # NER fallback is deliberately narrow: only on degree-bearing lines, only
+    # when an ORG entity matches the whole part, so coursework lists like
+    # "Data Structures & Algorithms" are not mistaken for institutions.
+    if not _DEGREE_RE.search(line):
+        return None
+    orgs = [ent.text.strip() for ent in nlp(line).ents if ent.label_ == "ORG"]
+    for part in parts:
+        if _DEGREE_RE.search(part):
+            continue
+        cleaned = re.sub(r"\(\d{4}\)", "", part).strip()
+        for org in orgs:
+            if not org or org.lower() != cleaned.lower() or _DEGREE_RE.search(org):
+                continue
+            if len(org.split()) >= 2 or (org[:1].isupper() and not org.isupper()):
+                return cleaned
+    return None
 
 
 def _extract_education(edu_lines: list[str], full_text: str) -> list[dict[str, str | None]]:
-    lines = edu_lines if edu_lines else [
-        line.strip() for line in full_text.splitlines() if _DEGREE_RE.search(line)
-    ]
+    nlp = _get_nlp()
+    if edu_lines:
+        lines = list(edu_lines)
+    else:
+        all_lines = [line.strip() for line in full_text.splitlines() if line.strip()]
+        lines = [
+            line for line in all_lines
+            if (
+                _DEGREE_RE.search(line)
+                or any(
+                    _is_institution(re.sub(r"\(\d{4}\)", "", part).strip())
+                    for part in re.split(r"[,|]", line)
+                )
+            )
+            and len(line) <= 120
+            and not line.startswith(("-", "•", "*"))
+        ]
 
-    # A degree line followed by an institution line is one qualification.
+    # A degree line and an institution line are one qualification, in either order.
     merged: list[str] = []
     index = 0
     while index < len(lines):
         line = lines[index]
-        if index + 1 < len(lines) and not _is_institution(line) and _is_institution(lines[index + 1]):
-            merged.append(f"{line}, {lines[index + 1]}")
-            index += 2
-        else:
-            merged.append(line)
-            index += 1
+        degree = _DEGREE_RE.search(line)
+        institution = _institution_from_line(line, nlp)
+        if index + 1 < len(lines):
+            next_line = lines[index + 1]
+            next_degree = _DEGREE_RE.search(next_line)
+            next_institution = _institution_from_line(next_line, nlp)
+            if (
+                not institution
+                and next_institution
+                and not next_degree
+                and (degree or _YEAR_RE.search(line))
+            ):
+                merged.append(f"{line}, {next_line}")
+                index += 2
+                continue
+            if (
+                institution
+                and not degree
+                and not next_institution
+                and (next_degree or _YEAR_RE.search(next_line))
+            ):
+                merged.append(f"{line}, {next_line}")
+                index += 2
+                continue
+        merged.append(line)
+        index += 1
 
     results: list[dict[str, str | None]] = []
-    nlp = _get_nlp()
     for line in merged:
         deg_m = _DEGREE_RE.search(line)
         year_m = _YEAR_RE.search(line)
         gpa_m = _GPA_RE.search(line)
-        if not deg_m and not _is_institution(line):
+        institution = _institution_from_line(line, nlp)
+        if not deg_m and not institution:
             continue
-
-        institution: str | None = None
-        for part in re.split(r"[,|]", line):
-            if _is_institution(part):
-                institution = re.sub(r"\(\d{4}\)", "", part).strip()
-                break
-        if not institution:
-            for ent in nlp(line).ents:
-                if ent.label_ == "ORG" and _is_institution(ent.text):
-                    institution = ent.text.strip()
-                    break
 
         results.append({
             "degree": deg_m.group(0).strip() if deg_m else None,
