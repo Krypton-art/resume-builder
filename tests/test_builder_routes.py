@@ -25,6 +25,13 @@ def test_builder_page_and_asset_routes():
     assert css.status_code == 200
 
 
+def test_builder_links_its_stylesheet():
+    app = create_app()
+    client = app.test_client()
+    html = client.get("/builder").data.decode("utf-8")
+    assert "/static/builder.css" in html
+
+
 def test_review_route_returns_typed_payload():
     app = create_app()
     client = app.test_client()
