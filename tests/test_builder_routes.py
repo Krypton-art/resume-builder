@@ -125,6 +125,17 @@ def test_export_docx_route_accepts_modern_template():
     assert "1D5FD8" in xml
 
 
+def test_editor_supports_adding_and_removing_bullets_and_items():
+    editors_js = (ROOT / "static" / "builder" / "editors.js").read_text(encoding="utf-8")
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+    assert "addBullet" in editors_js
+    assert "removeBullet" in editors_js
+    assert "addItem" in editors_js
+    assert "removeItem" in editors_js
+    assert "addBullet" in main_js
+    assert "removeItem" in main_js
+
+
 def test_ci_workflow_pinned_requirements_and_badge():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
