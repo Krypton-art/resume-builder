@@ -56,10 +56,15 @@ def clean_text(value: Any, *, limit: int = MAX_STR) -> str:
     return text
 
 
+_BARE_DOMAIN_RE = re.compile(r"^(?:www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:[/?#]\S*)?$")
+
+
 def safe_url(value: Any) -> str:
     text = clean_text(value).strip()
     if text and ALLOWED_URL.match(text):
         return text
+    if text and _BARE_DOMAIN_RE.match(text):
+        return f"https://{text}"
     return ""
 
 

@@ -29,9 +29,13 @@ export function cleanText(value, limit = MAX_STR) {
   return text.replace(CONTROL_CHARS, '').slice(0, limit)
 }
 
+const BARE_DOMAIN_RE = /^(?:www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?:[/?#]\S*)?$/
+
 export function safeUrl(value) {
   const text = cleanText(value).trim()
-  return /^(?:https?:\/\/|mailto:)/i.test(text) ? text : ''
+  if (/^(?:https?:\/\/|mailto:)/i.test(text)) return text
+  if (BARE_DOMAIN_RE.test(text)) return `https://${text}`
+  return ''
 }
 
 export function editorUrlValue(value) {
