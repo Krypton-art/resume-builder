@@ -60,6 +60,8 @@ EDUCATION
 M.S. in Information Security, Georgia Institute of Technology (2021) | GPA: 3.81/4.0`,
 };
 
+const HANDOFF_KEY = "resume-builder:handoff-v1";
+
 const form = document.getElementById("parseForm");
 const fileInput = document.getElementById("fileInput");
 const dropzone = document.getElementById("dropzone");
@@ -69,6 +71,21 @@ const submitBtn = document.getElementById("submitBtn");
 const errorMsg = document.getElementById("errorMsg");
 const emptyState = document.getElementById("emptyState");
 const resultsContent = document.getElementById("resultsContent");
+const openInBuilder = document.getElementById("openInBuilder");
+
+let lastPayload = null;
+
+openInBuilder.addEventListener("click", () => {
+  if (!lastPayload) return;
+  try {
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(lastPayload));
+  } catch {
+    errorMsg.textContent = "Could not hand off to the Builder in this browser. Use Import parsed resume there instead.";
+    errorMsg.hidden = false;
+    return;
+  }
+  window.location.href = "/builder";
+});
 
 fileInput.addEventListener("change", () => {
   if (fileInput.files.length > 0) {
@@ -98,6 +115,8 @@ document.querySelectorAll("[data-sample]").forEach((btn) => {
     fileLabel.textContent = "Select a PDF, DOCX, or TXT file, or drop it here";
     resumeText.value = SAMPLES[btn.dataset.sample] || "";
     errorMsg.hidden = true;
+    lastPayload = null;
+    openInBuilder.hidden = true;
   });
 });
 
@@ -192,6 +211,8 @@ function renderResults(data) {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   errorMsg.hidden = true;
+  lastPayload = null;
+  openInBuilder.hidden = true;
   submitBtn.disabled = true;
   submitBtn.textContent = "Parsing...";
 
@@ -213,6 +234,8 @@ form.addEventListener("submit", async (e) => {
       throw new Error(payload.error || "Parsing failed.");
     }
     renderResults(payload);
+    lastPayload = payload;
+    openInBuilder.hidden = false;
   } catch (err) {
     errorMsg.textContent = err.message;
     errorMsg.hidden = false;

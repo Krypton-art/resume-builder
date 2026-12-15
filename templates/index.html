@@ -51,6 +51,7 @@
           <button type="button" class="btn-secondary" data-sample="swe">Software Eng</button>
           <button type="button" class="btn-secondary" data-sample="sec">Cybersecurity</button>
         </div>
+        <a class="btn-secondary" href="/builder">Build from scratch</a>
         <button type="submit" class="btn-primary" id="submitBtn">Parse Resume</button>
       </div>
       <p class="error-msg" id="errorMsg" hidden></p>
@@ -64,6 +65,9 @@
     </div>
 
     <div id="resultsContent" hidden>
+      <div class="handoff-row">
+        <button type="button" class="btn-primary" id="openInBuilder" hidden>Open in Builder</button>
+      </div>
       <div class="domain-summary">
         <div>
           <span class="field-caption">Predicted Job Domain</span>

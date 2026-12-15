@@ -253,10 +253,17 @@ textarea:focus {
   padding: 0.32rem 0.6rem;
   font-size: 0.78rem;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .btn-secondary:hover {
   border-color: var(--text);
+}
+
+.handoff-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
 }
 
 .error-msg {

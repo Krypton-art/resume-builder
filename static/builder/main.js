@@ -7,6 +7,8 @@ import {
   STORAGE_KEY, getDocument, getRevision, isDirty, load, replaceDocument, save, subscribe, update,
 } from './store.js'
 
+const HANDOFF_KEY = 'resume-builder:handoff-v1'
+
 const editor = document.getElementById('editor')
 const preview = document.getElementById('preview')
 const reviewPanel = document.getElementById('review-panel')
@@ -179,6 +181,38 @@ document.querySelector('[data-action="download"]').addEventListener('click', () 
   a.click()
   URL.revokeObjectURL(a.href)
 })
+function hasDraftContent(doc) {
+  if (Object.values(doc.contact || {}).some(value => String(value || '').trim())) return true
+  if (String(doc.summary || '').trim()) return true
+  if (doc.experience?.length || doc.education?.length || doc.projects?.length || doc.certifications?.length) return true
+  return (doc.skills || []).some(entry => (entry.items || []).some(item => String(item || '').trim()))
+}
+
+function importParsedPayload(payload, { requireConfirm = true } = {}) {
+  const imported = parseToDocument(payload)
+  const label = `${imported.skills.reduce((n, s) => n + s.items.length, 0)} skills, ${imported.experience.length} roles, ${imported.education.length} degrees found. Replace draft?`
+  if (requireConfirm && !confirm(label)) return false
+  jdInput.value = ''
+  replaceDocument(imported, { resetRevision: true })
+  return true
+}
+
+function consumeHandoff() {
+  let raw = null
+  try {
+    raw = sessionStorage.getItem(HANDOFF_KEY)
+    if (raw) sessionStorage.removeItem(HANDOFF_KEY)
+  } catch {
+    return
+  }
+  if (!raw) return
+  try {
+    importParsedPayload(JSON.parse(raw), { requireConfirm: hasDraftContent(getDocument()) })
+  } catch (err) {
+    showWarning(`Could not open the parsed resume: ${err.message}`)
+  }
+}
+
 document.getElementById('import-parsed').addEventListener('change', async event => {
   const file = event.target.files?.[0]
   if (!file) return
@@ -188,12 +222,7 @@ document.getElementById('import-parsed').addEventListener('change', async event 
     const res = await fetch('/api/parse', { method: 'POST', body: form })
     const payload = await res.json()
     if (!res.ok) throw new Error(payload.error || `Import failed (${res.status})`)
-    const imported = parseToDocument(payload)
-    const label = `${imported.skills.reduce((n, s) => n + s.items.length, 0)} skills, ${imported.experience.length} roles, ${imported.education.length} degrees found. Replace draft?`
-    if (confirm(label)) {
-      jdInput.value = ''
-      replaceDocument(imported, { resetRevision: true })
-    }
+    importParsedPayload(payload)
   } catch (err) {
     showWarning(`Import failed: ${err.message}`)
   }
@@ -238,6 +267,7 @@ window.addEventListener('storage', event => {
 })
 
 const loaded = load()
+consumeHandoff()
 clearReviewState()
 renderEditor(getDocument(), editor)
 paint(getDocument())
