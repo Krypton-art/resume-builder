@@ -44,6 +44,30 @@ def test_score_without_job_description_is_renormalized():
     assert 0 <= result["score"] <= 100
 
 
+def test_unquantified_bullet_flagged_and_quantified_bullet_not():
+    vague = review_document(doc_with_bullet("Built APIs with Python."), "")
+    assert any(issue["rule"] == "unquantified_bullet" for issue in vague["issues"])
+
+    quantified = review_document(
+        doc_with_bullet("Built APIs serving 40k users, cutting latency 40%."),
+        "",
+    )
+    assert not any(issue["rule"] == "unquantified_bullet" for issue in quantified["issues"])
+
+
+def test_phrase_level_jd_match_prefers_phrase_over_scattered_words():
+    jd = "Machine learning engineer with Python experience"
+    phrased = review_document(doc_with_bullet("Built machine learning models with Python."), jd)
+    scattered = review_document(
+        doc_with_bullet("Built learning platforms and machine systems with Python."),
+        jd,
+    )
+
+    assert "machine learning" in phrased["keywordMatch"]["phrases"]["matched"]
+    assert "machine learning" in scattered["keywordMatch"]["phrases"]["missing"]
+    assert scattered["keywordMatch"]["score"] < phrased["keywordMatch"]["score"]
+
+
 def test_review_is_deterministic():
     d = doc_with_bullet("Led a team to ship Python services.")
     assert review_document(d, "Python") == review_document(d, "Python")

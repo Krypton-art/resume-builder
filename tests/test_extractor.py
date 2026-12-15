@@ -7,7 +7,12 @@ import zlib
 import pytest
 from docx import Document
 
-from resume_parser.extractor import UnsupportedFormatError, extract_text_from_bytes
+from app import create_app
+from resume_parser.extractor import (
+    ScannedPdfError,
+    UnsupportedFormatError,
+    extract_text_from_bytes,
+)
 
 
 def _build_minimal_pdf(text: str) -> bytes:
@@ -64,6 +69,52 @@ def test_extract_pdf_bytes():
     text = extract_text_from_bytes(pdf_bytes, "resume.pdf")
     assert "Aarav Sharma" in text
     assert "Machine Learning" in text
+
+
+def _two_column_pdf() -> bytes:
+    pymupdf = pytest.importorskip("pymupdf")
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((50, 60), "JANE DOE", fontsize=16)
+    page.insert_text((50, 90), "LeftOne", fontsize=11)
+    page.insert_text((320, 90), "RightOne", fontsize=11)
+    page.insert_text((50, 110), "LeftTwo", fontsize=11)
+    page.insert_text((320, 110), "RightTwo", fontsize=11)
+    return doc.tobytes()
+
+
+def _image_only_pdf() -> bytes:
+    pymupdf = pytest.importorskip("pymupdf")
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    pixmap = pymupdf.Pixmap(pymupdf.csGRAY, pymupdf.IRect(0, 0, 800, 1000), False)
+    pixmap.clear_with(255)
+    page.insert_image(page.rect, pixmap=pixmap)
+    return doc.tobytes()
+
+
+def test_extract_pdf_two_column_reading_order():
+    text = extract_text_from_bytes(_two_column_pdf(), "resume.pdf")
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    assert lines[0] == "JANE DOE"
+    # Column-major order: the whole left column precedes the right column.
+    assert lines.index("LeftTwo") < lines.index("RightOne")
+
+
+def test_extract_pdf_image_only_raises_scanned_error():
+    with pytest.raises(ScannedPdfError, match="scanned"):
+        extract_text_from_bytes(_image_only_pdf(), "resume.pdf")
+
+
+def test_parse_endpoint_reports_scanned_pdf():
+    client = create_app().test_client()
+    res = client.post(
+        "/api/parse",
+        data={"file": (io.BytesIO(_image_only_pdf()), "resume.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert res.status_code == 400
+    assert "scanned" in res.get_json()["error"].lower()
 
 
 def test_extract_txt_and_reject_unsupported():
