@@ -57,7 +57,7 @@ The builder keeps drafts in browser localStorage. It sends the current document 
 ## Limitations
 
 - Extraction is heuristic (regex patterns + spaCy NER): unusual layouts, heavy table use, or icon-font glyphs can still produce imperfect fields. Always review parsed output before relying on it.
-- Scanned/image-only PDFs are rejected with a clear message; OCR is not included. Upload a text-based PDF, DOCX, or TXT instead.
+- Scanned/image-only PDFs are OCRed automatically when Tesseract is installed (`apt install tesseract-ocr` on Linux, or the Tesseract installer on Windows); without it they are rejected with a clear message. OCR covers at most the first 10 pages.
 - The domain classifier is trained on a bundled 240-resume dataset across 6 domains; treat its predictions as indicative, not authoritative.
 - The builder stores a single draft in browser localStorage. Use JSON download/load for backups or multiple versions.
 

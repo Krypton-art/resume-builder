@@ -161,6 +161,36 @@ def _validate_docx(data: bytes) -> None:
         )
 
 
+def _try_ocr_pdf(data: bytes) -> str | None:
+    """OCR scanned pages when Pillow, pytesseract, and Tesseract are available.
+
+    Returns None when OCR is unavailable or finds no text, so callers can fall
+    back to the scanned-PDF error. At most the first 10 pages are OCRed.
+    """
+    try:
+        import shutil
+
+        if not shutil.which("tesseract"):
+            return None
+        import pymupdf
+        import pytesseract
+        from PIL import Image
+    except Exception:
+        return None
+
+    try:
+        texts: list[str] = []
+        with pymupdf.open(stream=data, filetype="pdf") as doc:
+            for page in list(doc)[:10]:
+                pix = page.get_pixmap(dpi=200)
+                image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                texts.append(pytesseract.image_to_string(image))
+    except Exception:
+        return None
+    text = "\n".join(texts).strip()
+    return text or None
+
+
 def extract_text_from_pdf_bytes(data: bytes) -> str:
     """Extract text from raw PDF bytes.
 
@@ -184,9 +214,13 @@ def extract_text_from_pdf_bytes(data: bytes) -> str:
 
     cleaned = "\n".join(line.strip() for line in text.splitlines() if line.strip())
     if not cleaned:
+        ocr_text = _try_ocr_pdf(data)
+        if ocr_text:
+            cleaned = "\n".join(line.strip() for line in ocr_text.splitlines() if line.strip())
+    if not cleaned:
         raise ScannedPdfError(
-            "This PDF appears to be a scanned image with no embedded text. "
-            "OCR is not enabled, so upload a text-based PDF, DOCX, or TXT file instead."
+            "This PDF appears to be a scanned image with no embedded text and no readable OCR text. "
+            "Install Tesseract to enable OCR, or upload a text-based PDF, DOCX, or TXT file instead."
         )
     return cleaned
 
