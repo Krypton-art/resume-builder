@@ -61,6 +61,40 @@ Software Engineer | Nova Systems (2021 - Present)
 """
 
 
+COMPACT_HEADER_RESUME = """John Smith | Seattle, WA
+john.smith@example.com | +1-555-312-8842 | github johnsmith
+
+SUMMARY
+Backend engineer building APIs.
+
+SKILLS
+Python, Flask
+"""
+
+NON_ASCII_RESUME = """Renée Müller
+München, Germany
+renee.mueller@example.com | +49 89 12345678
+
+SUMMARY
+Software engineer.
+
+SKILLS
+Python
+"""
+
+ROLE_FIRST_RESUME = """SOFTWARE ENGINEER
+Jane Doe
+Austin, TX
+jane.doe@example.com
+
+SUMMARY
+Engineer building services.
+
+SKILLS
+Python
+"""
+
+
 def test_preprocess_strips_urls_emails_and_stopwords():
     cleaned = preprocess_text("Email test@example.com at https://example.com with Python and the Flask")
     assert "example.com" not in cleaned
@@ -118,3 +152,23 @@ def test_real_world_contact_and_education_fields():
     education = parsed["education"][0]
     assert "Institute of Technology" in (education["institution"] or "")
     assert education["gpa"] == "7.7/10.0"
+
+
+def test_compact_header_keeps_name_and_location_on_one_line():
+    contact = parse_resume(COMPACT_HEADER_RESUME)["contact"]
+    assert contact["name"] == "John Smith"
+    assert contact["location"] == "Seattle, WA"
+    assert contact["github"] == "https://github.com/johnsmith"
+
+
+def test_non_ascii_location_and_phone_are_extracted():
+    contact = parse_resume(NON_ASCII_RESUME)["contact"]
+    assert contact["name"] == "Renée Müller"
+    assert contact["location"] == "München, Germany"
+    assert contact["phone"] == "+49 89 12345678"
+
+
+def test_role_first_header_falls_back_to_header_ner_for_name():
+    contact = parse_resume(ROLE_FIRST_RESUME)["contact"]
+    assert contact["name"] == "Jane Doe"
+    assert contact["location"] == "Austin, TX"
