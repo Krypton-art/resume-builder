@@ -236,6 +236,18 @@ Massachusetts Institute of Technology, 2019
 """
 
 
+EDU_COURSEWORK_RESUME = """Jane Doe
+jane.doe@example.com
+
+EDUCATION
+Bachelor of Technology in Computer Science
+Institute of Technology, 2020
+Coursework: Data Structures & Algorithms, DBMS, Operating Systems
+Higher Secondary Education (12th) 2018
+D.A.V Public School
+"""
+
+
 def test_preprocess_strips_urls_emails_and_stopwords():
     cleaned = preprocess_text("Email test@example.com at https://example.com with Python and the Flask")
     assert "example.com" not in cleaned
@@ -376,6 +388,14 @@ def test_education_pairs_degree_and_institution_in_either_order_and_without_head
     assert "B.S." in (fallback[0]["degree"] or "")
     assert fallback[0]["institution"] == "Massachusetts Institute of Technology"
     assert fallback[0]["year"] == "2019"
+
+
+def test_education_ignores_coursework_and_keeps_school_year():
+    entries = parse_resume(EDU_COURSEWORK_RESUME)["education"]
+    assert len(entries) == 2
+    assert entries[0]["institution"] == "Institute of Technology"
+    assert entries[1]["institution"] == "D.A.V Public School"
+    assert entries[1]["year"] == "2018"
 
 
 def test_builtin_sample_resumes_in_app_js_still_parse():
