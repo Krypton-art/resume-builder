@@ -52,10 +52,18 @@ function renderReview(result) {
     const match = result.keywordMatch
     metrics.append(metric('Keyword match', `${match.score}%`, match.score >= 70 ? 'good' : 'warn'))
     metrics.append(metric('Missing keywords', String(match.missing.length)))
+    if (match.phrases?.missing?.length) {
+      metrics.append(metric('Missing phrases', String(match.phrases.missing.length)))
+    }
   }
   const warnings = result.issues.filter(issue => issue.severity === 'warn').length
   metrics.append(metric('To fix', String(warnings), warnings ? 'warn' : 'good'))
   reviewPanel.append(metrics)
+
+  if (result.keywordMatch?.phrases?.missing?.length) {
+    const missing = result.keywordMatch.phrases.missing.slice(0, 6).join(', ')
+    reviewPanel.append(el('p', `Missing phrases: ${missing}`, 'review-empty'))
+  }
 
   if (!result.issues.length) {
     reviewPanel.append(el('p', 'No issues found. Give the draft a final read before exporting.', 'review-empty'))

@@ -14,11 +14,122 @@ class UnsupportedFormatError(ValueError):
     """Raised when an uploaded file has an unsupported extension."""
 
 
+class ScannedPdfError(UnsupportedFormatError):
+    """Raised when a PDF has no embedded text layer (scanned images)."""
+
+
+_Line = tuple[float, float, float, float, str]
+
+
+def _line_sort_key(line: _Line) -> tuple[float, float]:
+    x0, y0, _x1, _y1, _text = line
+    return (round(y0 / 2) * 2, x0)
+
+
+def _find_gutter(lines: list[_Line], page_width: float) -> tuple[float, float] | None:
+    """Find a vertical gutter separating two columns, if one exists.
+
+    Requires sustained columns (several lines per side) and few lines crossing
+    the gutter, so single-column pages with right-aligned dates stay intact.
+    """
+    left_lines = [line for line in lines if line[0] < page_width * 0.40]
+    right_lines = [line for line in lines if line[0] >= page_width * 0.45]
+    if len(left_lines) < 3 or len(right_lines) < 2:
+        return None
+    left_ends = [x1 for _x0, _y0, x1, _y1, _t in left_lines if x1 < page_width * 0.65]
+    if not left_ends:
+        return None
+    gutter_left = max(left_ends)
+    gutter_right = min(line[0] for line in right_lines)
+    if gutter_right - gutter_left < 12:
+        return None
+    if not (page_width * 0.12 <= gutter_left and gutter_right <= page_width * 0.88):
+        return None
+    crossing = sum(1 for x0, _y0, x1, _y1, _t in lines if x0 < gutter_left and x1 > gutter_right)
+    if crossing > max(1, int(0.2 * len(lines))):
+        return None
+    return gutter_left, gutter_right
+
+
+def _order_lines(lines: list[_Line], page_width: float) -> list[_Line]:
+    """Order extracted lines column-first when a two-column layout is detected."""
+    gutter = _find_gutter(lines, page_width)
+    if not gutter:
+        return sorted(lines, key=_line_sort_key)
+
+    gutter_left, gutter_right = gutter
+    spanning: list[_Line] = []
+    left: list[_Line] = []
+    right: list[_Line] = []
+    for line in lines:
+        x0, _y0, x1, _y1, _text = line
+        if x1 <= gutter_right:
+            left.append(line)
+        elif x0 >= gutter_left:
+            right.append(line)
+        else:
+            spanning.append(line)
+
+    column_min_y = min((line[1] for line in left + right), default=0.0)
+    spanning_before = sorted(
+        (line for line in spanning if line[1] < column_min_y), key=_line_sort_key
+    )
+    spanning_after = sorted(
+        (line for line in spanning if line[1] >= column_min_y), key=_line_sort_key
+    )
+    return (
+        spanning_before
+        + sorted(left, key=_line_sort_key)
+        + sorted(right, key=_line_sort_key)
+        + spanning_after
+    )
+
+
+def _extract_with_pymupdf(data: bytes) -> str | None:
+    """Extract layout-ordered text with PyMuPDF, or None if unavailable."""
+    try:
+        import pymupdf
+    except ImportError:
+        return None
+
+    page_texts: list[str] = []
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        for page in doc:
+            lines: list[_Line] = []
+            for block in page.get_text("dict").get("blocks", []):
+                if block.get("type") != 0:
+                    continue
+                for line in block.get("lines", []):
+                    text = "".join(
+                        span.get("text", "") for span in line.get("spans", [])
+                    ).strip()
+                    if text:
+                        x0, y0, x1, y1 = line["bbox"]
+                        lines.append((x0, y0, x1, y1, text))
+            ordered = _order_lines(lines, page.rect.width)
+            page_texts.append("\n".join(text for *_bbox, text in ordered))
+    return "\n".join(page_texts)
+
+
 def extract_text_from_pdf_bytes(data: bytes) -> str:
-    """Extract text from raw PDF bytes using pypdf."""
-    reader = PdfReader(io.BytesIO(data))
-    pages = [page.extract_text() or "" for page in reader.pages]
-    return "\n".join(line.strip() for line in "\n".join(pages).splitlines() if line.strip())
+    """Extract text from raw PDF bytes, layout-aware via PyMuPDF when available."""
+    text: str | None = None
+    try:
+        text = _extract_with_pymupdf(data)
+    except Exception:
+        text = None
+    if text is None:
+        reader = PdfReader(io.BytesIO(data))
+        pages = [page.extract_text() or "" for page in reader.pages]
+        text = "\n".join(pages)
+
+    cleaned = "\n".join(line.strip() for line in text.splitlines() if line.strip())
+    if not cleaned:
+        raise ScannedPdfError(
+            "This PDF appears to be a scanned image with no embedded text. "
+            "OCR is not enabled, so upload a text-based PDF, DOCX, or TXT file instead."
+        )
+    return cleaned
 
 
 def extract_text_from_docx_bytes(data: bytes) -> str:

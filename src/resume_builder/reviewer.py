@@ -20,14 +20,43 @@ our ours ourselves out over own same she should so some such than that the their
 there these they this those through to too under until up very was we were what when where which while who
 whom why will with would you your yours yourself yourselves""".split())
 
+METRIC_RE = re.compile(r"\d|%|\$|€|£|₹")
+
 
 def _tokens(text: str) -> set[str]:
-    tokens = set()
+    return set(_token_sequence(text))
+
+
+def _token_sequence(text: str) -> list[str]:
+    tokens: list[str] = []
     for raw in re.findall(r"[a-z0-9+#./-]+", text.lower()):
         token = raw.strip("./-")
         if len(token) > 2 and token not in STOPWORDS:
-            tokens.add(token)
+            tokens.append(token)
     return tokens
+
+
+def _phrases(jd: str, resume_text: str) -> dict[str, Any]:
+    """Match 2-3 word JD phrases against the resume, beyond single tokens."""
+    jd_sequence = _token_sequence(jd)
+    seen: set[str] = set()
+    phrases: list[str] = []
+    for size in (2, 3):
+        for start in range(len(jd_sequence) - size + 1):
+            phrase = " ".join(jd_sequence[start:start + size])
+            if phrase not in seen:
+                seen.add(phrase)
+                phrases.append(phrase)
+    if not phrases:
+        return {"matched": [], "missing": [], "score": None}
+
+    padded = " " + " ".join(_token_sequence(resume_text)) + " "
+    matched = {phrase for phrase in phrases if f" {phrase} " in padded}
+    return {
+        "matched": sorted(matched),
+        "missing": sorted(seen - matched),
+        "score": round(100 * len(matched) / len(phrases), 1),
+    }
 
 
 def _resume_text(doc: dict[str, Any]) -> str:
@@ -44,7 +73,8 @@ def _keywords(jd: str, doc: dict[str, Any]) -> dict[str, Any] | None:
     if not jd.strip():
         return None
     jd_tokens = _tokens(jd)
-    resume_tokens = _tokens(_resume_text(doc))
+    resume_text = _resume_text(doc)
+    resume_tokens = _tokens(resume_text)
     matched: set[str] = set()
     missing: set[str] = set()
     for token in jd_tokens:
@@ -55,10 +85,17 @@ def _keywords(jd: str, doc: dict[str, Any]) -> dict[str, Any] | None:
         else:
             missing.add(label)
     total = len(matched) + len(missing)
+    token_score = round(100 * len(matched) / total, 1) if total else 100.0
+    phrases = _phrases(jd, resume_text)
+    if phrases["score"] is None:
+        score = token_score
+    else:
+        score = round(0.7 * token_score + 0.3 * phrases["score"], 1)
     return {
-        "score": round(100 * len(matched) / total, 1) if total else 100.0,
+        "score": score,
         "matched": sorted(matched),
         "missing": sorted(missing),
+        "phrases": phrases,
     }
 
 
@@ -77,6 +114,17 @@ def _issues(doc: dict[str, Any]) -> list[dict[str, str]]:
                 issues.append({"rule": "weak_bullet_start", "severity": "warn", "path": path, "message": "Start this bullet with an action verb."})
             elif not ACTION_VERB.match(bullet) and not re.match(r"^[A-Z]", bullet):
                 issues.append({"rule": "bullet_needs_strong_start", "severity": "info", "path": path, "message": "Consider starting this bullet with an action verb."})
+            if not METRIC_RE.search(bullet):
+                issues.append({"rule": "unquantified_bullet", "severity": "info", "path": path, "message": "Add a number (%, $, time, or scale) to show impact."})
+    for project in doc.get("projects", []):
+        for i, bullet in enumerate(project.get("bullets", [])):
+            if bullet.strip() and not METRIC_RE.search(bullet):
+                issues.append({
+                    "rule": "unquantified_bullet",
+                    "severity": "info",
+                    "path": f"projects.{project.get('id', '')}.bullets.{i}",
+                    "message": "Add a number (%, $, time, or scale) to show impact.",
+                })
     return issues
 
 
@@ -85,9 +133,12 @@ def _scores(doc: dict[str, Any], keywords: dict[str, Any] | None, issues: list[d
     for section in ("experience", "projects"):
         for entry in doc[section]:
             bullets.extend(b for b in entry.get("bullets", []) if b.strip())
-    bullet_score = 100.0 if bullets and all(ACTION_VERB.match(b) for b in bullets) else (
-        60.0 if bullets else 20.0
-    )
+    if bullets:
+        action_score = 100.0 if all(ACTION_VERB.match(b) for b in bullets) else 60.0
+        metric_score = 100.0 * sum(1 for b in bullets if METRIC_RE.search(b)) / len(bullets)
+        bullet_score = 0.65 * action_score + 0.35 * metric_score
+    else:
+        bullet_score = 20.0
     completeness_fields = [
         doc["contact"]["name"], doc["contact"]["email"], doc["summary"],
         doc["experience"], doc["education"], doc["skills"],
