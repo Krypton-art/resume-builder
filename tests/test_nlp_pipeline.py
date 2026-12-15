@@ -41,6 +41,26 @@ Bachelor of Technology in Computer Science, ITER University (2026) | CGPA: 7.7/1
 """
 
 
+REAL_WORLD_RESUME = """Priya Nathan
+14 Oak Street, Austin, TX
+ +91 90000 12345 | priya.nathan@example.com | github PriyaCodes
+
+SUMMARY
+Machine Learning engineer with five years of experience building APIs.
+
+SKILLS
+Python, Flask, scikit-learn
+
+EDUCATION
+Bachelor of Technology in Computer Science
+Institute of Technology, CGPA: 7.7/10.0
+
+EXPERIENCE
+Software Engineer | Nova Systems (2021 - Present)
+- Built REST APIs with Flask.
+"""
+
+
 def test_preprocess_strips_urls_emails_and_stopwords():
     cleaned = preprocess_text("Email test@example.com at https://example.com with Python and the Flask")
     assert "example.com" not in cleaned
@@ -81,3 +101,20 @@ def test_contact_name_and_location_come_from_header_not_body_ner():
     assert contact["name"] == "ARUNKUMAR MENON"
     assert contact["location"] == "Riverton, California"
     assert contact["email"] == "arunkumar.menon@example.com"
+    assert contact["phone"] == " +91 90000 12345"
+    assert contact["github"] == "https://github.com/Krypton-art"
+
+
+def test_real_world_contact_and_education_fields():
+    parsed = parse_resume(REAL_WORLD_RESUME)
+
+    contact = parsed["contact"]
+    assert contact["name"] == "Priya Nathan"
+    assert contact["location"] == "Austin, TX"
+    assert contact["phone"] == " +91 90000 12345"
+    assert contact["github"] == "https://github.com/PriyaCodes"
+
+    assert len(parsed["education"]) == 1
+    education = parsed["education"][0]
+    assert "Institute of Technology" in (education["institution"] or "")
+    assert education["gpa"] == "7.7/10.0"
