@@ -66,4 +66,24 @@ assert.equal(store.listDrafts().length, 1)
 assert.notEqual(store.getCurrentDraftId(), firstId)
 assert.equal(store.getDocument().contact.name, '')
 
+// Duplicate draft copies content and switches to the copy.
+store.replaceDocument({ version: 1, contact: { name: 'Copy Source', email: 'copy@example.com' } })
+store.save()
+const sourceId = store.getCurrentDraftId()
+const dupId = store.duplicateDraft()
+assert.ok(dupId)
+assert.equal(store.getDocument().contact.name, 'Copy Source')
+assert.equal(store.listDrafts().length, 2)
+assert.equal(store.listDrafts().find(d => d.id === dupId).name, 'Copy Source copy')
+
+// Export-all captures every draft with its document.
+const backup = store.exportAllDrafts()
+assert.equal(backup.drafts.length, 2)
+assert.ok(backup.drafts.some(d => d.document.contact.name === 'Copy Source'))
+
+// Delete-all leaves one fresh blank draft.
+store.deleteAllDrafts()
+assert.equal(store.listDrafts().length, 1)
+assert.equal(store.getDocument().contact.name, '')
+
 console.log('JS drafts/undo check passed')

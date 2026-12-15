@@ -102,6 +102,12 @@ def test_builder_has_undo_redo_and_named_draft_controls():
     assert 'data-action="draft-new"' in html
     assert 'data-action="draft-rename"' in html
     assert 'data-action="draft-delete"' in html
+    assert 'data-action="draft-duplicate"' in html
+    assert 'data-action="draft-delete-all"' in html
+    assert 'data-action="backup-all"' in html
+    assert 'data-action="sample"' in html
+    assert 'id="save-status"' in html
+    assert "Background graphics" in html
 
 
 def test_builder_has_template_select_and_page_fit_warning():
@@ -123,6 +129,13 @@ def test_export_docx_route_accepts_modern_template():
     with zipfile.ZipFile(io.BytesIO(res.data)) as zf:
         xml = zf.read("word/document.xml").decode("utf-8")
     assert "1D5FD8" in xml
+
+
+def test_builder_review_offers_one_click_missing_skills_and_import_checks():
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+    assert "dataset.skill" in main_js
+    assert "please review" in main_js
+    assert "no email found" in main_js
 
 
 def test_editor_supports_adding_and_removing_bullets_and_items():
