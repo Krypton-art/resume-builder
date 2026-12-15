@@ -18,6 +18,13 @@
 
   <div class="toolbar" role="toolbar" aria-label="Draft actions">
     <div class="toolbar-group">
+      <button type="button" class="btn btn-quiet" data-action="undo" disabled>Undo</button>
+      <button type="button" class="btn btn-quiet" data-action="redo" disabled>Redo</button>
+      <label class="draft-label" for="draft-select">Draft</label>
+      <select id="draft-select" class="draft-select" aria-label="Saved drafts"></select>
+      <button type="button" class="btn btn-quiet" data-action="draft-new">New draft</button>
+      <button type="button" class="btn btn-quiet" data-action="draft-rename">Rename</button>
+      <button type="button" class="btn btn-quiet" data-action="draft-delete">Delete</button>
       <button type="button" class="btn btn-quiet" data-action="new">New resume</button>
       <label class="btn btn-quiet file-btn">Import parsed resume<input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
     </div>

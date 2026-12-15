@@ -142,6 +142,35 @@
   cursor: pointer;
 }
 
+.builder-shell .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.draft-label {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.draft-select {
+  max-width: 220px;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.draft-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(29, 95, 216, 0.2);
+}
+
 .notice {
   display: flex;
   align-items: center;

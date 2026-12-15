@@ -1,10 +1,20 @@
 import { editorUrlValue, normalizeDocument, normalizeEditorDocument } from './schema.js'
 
 const KEY = 'resume-builder-document-v1'
+const INDEX_KEY = 'resume-builder-drafts-index-v1'
+const DRAFT_PREFIX = 'resume-builder-draft-'
+const HISTORY_LIMIT = 50
+const COALESCE_MS = 1000
+
 let doc = normalizeDocument({ version: 1 })
 let revision = 0
 let dirty = false
 const listeners = new Set()
+
+let index = null // { currentId, drafts: [{ id, name, customName, updatedAt }] }
+let past = []
+let future = []
+let lastEdit = { path: null, at: 0 }
 
 export function getDocument() { return doc }
 export function getRevision() { return revision }
@@ -19,7 +29,101 @@ function notify(meta = {}) {
   for (const fn of listeners) fn(doc, meta)
 }
 
+function draftKey(id) {
+  return `${DRAFT_PREFIX}${id}-v1`
+}
+
+function newDraftId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `d-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function readIndex() {
+  try {
+    const raw = localStorage.getItem(INDEX_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || !Array.isArray(parsed.drafts) || !parsed.drafts.length) return null
+    if (!parsed.drafts.some(d => d.id === parsed.currentId)) {
+      parsed.currentId = parsed.drafts[0].id
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeIndex() {
+  localStorage.setItem(INDEX_KEY, JSON.stringify(index))
+}
+
+function currentMeta() {
+  return index?.drafts.find(d => d.id === index.currentId) || null
+}
+
+function deriveName() {
+  return String(doc.contact?.name || '').trim() || 'Untitled resume'
+}
+
+function ensureIndex(loadedDoc = null) {
+  if (index) return index
+  index = readIndex()
+  if (index) return index
+  const name = String(loadedDoc?.contact?.name || '').trim() || 'Untitled resume'
+  index = {
+    currentId: 'default',
+    drafts: [{ id: 'default', name, customName: false, updatedAt: loadedDoc ? Date.now() : 0 }],
+  }
+  return index
+}
+
+function clearHistory() {
+  past = []
+  future = []
+  lastEdit = { path: null, at: 0 }
+}
+
+function pushHistory(pathKey = null) {
+  const now = Date.now()
+  if (pathKey && lastEdit.path === pathKey && now - lastEdit.at < COALESCE_MS) {
+    lastEdit.at = now
+    return
+  }
+  past.push(structuredClone(doc))
+  if (past.length > HISTORY_LIMIT) past.shift()
+  future = []
+  lastEdit = { path: pathKey, at: now }
+}
+
+function applySnapshot(snapshot) {
+  doc = structuredClone(snapshot)
+  revision += 1
+  dirty = true
+  lastEdit = { path: null, at: 0 }
+  notify({ type: 'replace' })
+}
+
+export function canUndo() { return past.length > 0 }
+export function canRedo() { return future.length > 0 }
+
+export function undo() {
+  if (!past.length) return false
+  future.push(structuredClone(doc))
+  applySnapshot(past.pop())
+  return true
+}
+
+export function redo() {
+  if (!future.length) return false
+  past.push(structuredClone(doc))
+  applySnapshot(future.pop())
+  return true
+}
+
 export function update(path, value, { structural = false } = {}) {
+  pushHistory(path)
   const next = structuredClone(doc)
   const parts = path.split('.')
   let target = next
@@ -33,16 +137,134 @@ export function update(path, value, { structural = false } = {}) {
   notify({ type: structural ? 'structural' : 'input', path })
 }
 
-export function replaceDocument(next, { silent = false, resetRevision = false, markDirty = true } = {}) {
+export function replaceDocument(next, { silent = false, resetRevision = false, markDirty = true, recordHistory = true } = {}) {
+  if (recordHistory && !silent) pushHistory(null)
   doc = normalizeDocument(next)
   revision = resetRevision ? 0 : revision + 1
   dirty = markDirty
   if (!silent) notify({ type: 'replace' })
 }
 
+export function listDrafts() {
+  ensureIndex()
+  return index.drafts.map(d => ({
+    id: d.id,
+    name: d.id === index.currentId && !d.customName ? deriveName() : (d.name || 'Untitled resume'),
+    updatedAt: d.updatedAt || 0,
+    current: d.id === index.currentId,
+  }))
+}
+
+export function getCurrentDraftId() {
+  ensureIndex()
+  return index.currentId
+}
+
+export function createDraft(name = '') {
+  save()
+  ensureIndex()
+  const clean = String(name || '').trim()
+  const id = newDraftId()
+  index.drafts.push({ id, name: clean || 'Untitled resume', customName: Boolean(clean), updatedAt: Date.now() })
+  index.currentId = id
+  doc = normalizeDocument({ version: 1 })
+  clearHistory()
+  revision += 1
+  dirty = false
+  try {
+    const blob = JSON.stringify(doc)
+    localStorage.setItem(draftKey(id), blob)
+    localStorage.setItem(KEY, blob)
+    writeIndex()
+  } catch { /* in-memory state still switches; a later save reports storage errors */ }
+  notify({ type: 'replace' })
+  return id
+}
+
+export function switchDraft(id) {
+  ensureIndex()
+  if (id === index.currentId || !index.drafts.some(d => d.id === id)) return false
+  save()
+  const raw = localStorage.getItem(draftKey(id))
+  try {
+    doc = raw ? normalizeDocument(JSON.parse(raw)) : normalizeDocument({ version: 1 })
+  } catch {
+    return false
+  }
+  index.currentId = id
+  clearHistory()
+  revision += 1
+  dirty = false
+  try { writeIndex() } catch { /* ignore */ }
+  notify({ type: 'replace' })
+  return true
+}
+
+export function renameDraft(id, name) {
+  ensureIndex()
+  const meta = index.drafts.find(d => d.id === id)
+  const clean = String(name || '').trim()
+  if (!meta || !clean) return false
+  meta.name = clean
+  meta.customName = true
+  meta.updatedAt = Date.now()
+  try { writeIndex() } catch { /* ignore */ }
+  notify({ type: 'drafts' })
+  return true
+}
+
+export function deleteDraft(id) {
+  ensureIndex()
+  const position = index.drafts.findIndex(d => d.id === id)
+  if (position < 0) return false
+  const wasCurrent = id === index.currentId
+  try { localStorage.removeItem(draftKey(id)) } catch { /* ignore */ }
+  index.drafts.splice(position, 1)
+
+  if (!index.drafts.length) {
+    const freshId = newDraftId()
+    index.drafts.push({ id: freshId, name: 'Untitled resume', customName: false, updatedAt: Date.now() })
+    index.currentId = freshId
+    doc = normalizeDocument({ version: 1 })
+    clearHistory()
+    dirty = false
+    try {
+      const blob = JSON.stringify(doc)
+      localStorage.setItem(draftKey(freshId), blob)
+      localStorage.setItem(KEY, blob)
+      writeIndex()
+    } catch { /* ignore */ }
+    notify({ type: 'replace' })
+    return true
+  }
+
+  if (wasCurrent) {
+    index.currentId = index.drafts[0].id
+    const raw = localStorage.getItem(draftKey(index.currentId))
+    try {
+      doc = raw ? normalizeDocument(JSON.parse(raw)) : normalizeDocument({ version: 1 })
+    } catch {
+      doc = normalizeDocument({ version: 1 })
+    }
+    clearHistory()
+    dirty = false
+  }
+  try { writeIndex() } catch { /* ignore */ }
+  notify({ type: wasCurrent ? 'replace' : 'drafts' })
+  return true
+}
+
 export function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify(doc))
+    ensureIndex()
+    const meta = currentMeta()
+    if (!meta) throw new Error('No active draft')
+    const blob = JSON.stringify(doc)
+    localStorage.setItem(draftKey(index.currentId), blob)
+    localStorage.setItem(KEY, blob)
+    meta.updatedAt = Date.now()
+    if (!meta.customName) meta.name = deriveName()
+    writeIndex()
     dirty = false
     return { ok: true }
   } catch (err) {
@@ -52,13 +274,33 @@ export function save() {
 
 export function load() {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return { ok: true, loaded: false }
-    replaceDocument(JSON.parse(raw), { silent: true, markDirty: false })
-    return { ok: true, loaded: true }
+    const existingIndex = readIndex()
+    let loadedDoc = null
+    if (existingIndex) {
+      index = existingIndex
+      const raw = localStorage.getItem(draftKey(index.currentId))
+      if (raw) loadedDoc = JSON.parse(raw)
+    } else {
+      const raw = localStorage.getItem(KEY)
+      if (raw) loadedDoc = JSON.parse(raw)
+      ensureIndex(loadedDoc)
+      if (loadedDoc) {
+        const normalized = normalizeDocument(loadedDoc)
+        localStorage.setItem(draftKey(index.currentId), JSON.stringify(normalized))
+        writeIndex()
+      }
+    }
+    ensureIndex(loadedDoc)
+    if (loadedDoc) {
+      doc = normalizeDocument(loadedDoc)
+      dirty = false
+      clearHistory()
+      return { ok: true, loaded: true }
+    }
+    return { ok: true, loaded: false }
   } catch (err) {
     return { ok: false, message: `Saved draft could not be read: ${err.message}` }
   }
 }
 
-export { KEY as STORAGE_KEY }
+export { KEY as STORAGE_KEY, INDEX_KEY, DRAFT_PREFIX }

@@ -4,7 +4,9 @@ import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
 import { normalizeDocument } from './schema.js'
 import {
-  STORAGE_KEY, getDocument, getRevision, isDirty, load, replaceDocument, save, subscribe, update,
+  INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteDraft, getCurrentDraftId,
+  getDocument, getRevision, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
+  save, subscribe, switchDraft, undo, update,
 } from './store.js'
 
 const HANDOFF_KEY = 'resume-builder:handoff-v1'
@@ -15,6 +17,7 @@ const reviewPanel = document.getElementById('review-panel')
 const warning = document.getElementById('storage-warning')
 const tabWarning = document.getElementById('tab-warning')
 const jdInput = document.getElementById('job-description')
+const draftSelect = document.getElementById('draft-select')
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -31,6 +34,25 @@ let highlight = new Set()
 function showWarning(message) {
   warning.textContent = message
   warning.hidden = false
+}
+
+function refreshDraftControls() {
+  if (draftSelect) {
+    draftSelect.replaceChildren(...listDrafts().map(draft => {
+      const option = el('option', draft.name)
+      option.value = draft.id
+      if (draft.current) option.selected = true
+      return option
+    }))
+  }
+  const undoBtn = document.querySelector('[data-action="undo"]')
+  const redoBtn = document.querySelector('[data-action="redo"]')
+  if (undoBtn) undoBtn.disabled = !canUndo()
+  if (redoBtn) redoBtn.disabled = !canRedo()
+}
+
+function currentDraft() {
+  return listDrafts().find(draft => draft.id === getCurrentDraftId()) || null
 }
 
 function clearReviewState() {
@@ -154,6 +176,7 @@ editor.addEventListener('click', event => {
 
 jdInput.addEventListener('input', scheduleReview)
 subscribe((doc, meta) => {
+  refreshDraftControls()
   if (meta.type === 'replace' || meta.type === 'structural') {
     renderEditor(doc, editor)
     clearReviewState()
@@ -167,6 +190,47 @@ document.querySelector('[data-action="new"]').addEventListener('click', () => {
   if (!confirm('Replace the current draft with a blank resume?')) return
   jdInput.value = ''
   replaceDocument({ version: 1 }, { resetRevision: true })
+})
+document.querySelector('[data-action="undo"]').addEventListener('click', () => undo())
+document.querySelector('[data-action="redo"]').addEventListener('click', () => redo())
+editor.addEventListener('keydown', event => {
+  const mod = event.ctrlKey || event.metaKey
+  if (!mod) return
+  const key = event.key.toLowerCase()
+  const isUndo = key === 'z' && !event.shiftKey
+  const isRedo = (key === 'z' && event.shiftKey) || key === 'y'
+  if (!isUndo && !isRedo) return
+  event.preventDefault()
+  const path = document.activeElement?.dataset?.path
+  if (isUndo ? undo() : redo()) {
+    if (path) {
+      requestAnimationFrame(() => {
+        document.querySelector(`#editor [data-path="${CSS.escape(path)}"]`)?.focus()
+      })
+    }
+  }
+})
+draftSelect.addEventListener('change', () => {
+  if (switchDraft(draftSelect.value)) jdInput.value = ''
+})
+document.querySelector('[data-action="draft-new"]').addEventListener('click', () => {
+  const name = prompt('Name for the new draft:', 'Untitled resume')
+  if (name === null) return
+  createDraft(name)
+  jdInput.value = ''
+})
+document.querySelector('[data-action="draft-rename"]').addEventListener('click', () => {
+  const current = currentDraft()
+  if (!current) return
+  const name = prompt('Rename draft:', current.name)
+  if (name && name.trim()) renameDraft(current.id, name)
+})
+document.querySelector('[data-action="draft-delete"]').addEventListener('click', () => {
+  const current = currentDraft()
+  if (!current) return
+  if (!confirm(`Delete draft "${current.name}"?`)) return
+  deleteDraft(current.id)
+  jdInput.value = ''
 })
 document.querySelector('[data-action="print"]').addEventListener('click', () => window.print())
 document.querySelector('[data-action="docx"]').addEventListener('click', async () => {
@@ -256,11 +320,15 @@ document.querySelector('[data-action="reload-tab"]').addEventListener('click', (
   clearReviewState()
   renderEditor(getDocument(), editor)
   paint(getDocument())
+  refreshDraftControls()
   tabWarning.hidden = true
   scheduleReview()
 })
 window.addEventListener('storage', event => {
-  if (event.key !== STORAGE_KEY || !event.newValue) return
+  const isDraftKey = event.key === STORAGE_KEY
+    || event.key === INDEX_KEY
+    || event.key?.startsWith('resume-builder-draft-')
+  if (!isDraftKey || !event.newValue) return
   if (isDirty()) {
     tabWarning.hidden = false
     return
@@ -270,6 +338,7 @@ window.addEventListener('storage', event => {
   renderEditor(getDocument(), editor)
   clearReviewState()
   paint(getDocument())
+  refreshDraftControls()
   tabWarning.hidden = true
   scheduleReview()
 })
@@ -279,6 +348,7 @@ consumeHandoff()
 clearReviewState()
 renderEditor(getDocument(), editor)
 paint(getDocument())
+refreshDraftControls()
 if (loaded.loaded) {
   runReview().catch(() => {})
 } else {
