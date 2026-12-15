@@ -232,8 +232,37 @@ def _get_skill_matcher() -> PhraseMatcher:
     return matcher
 
 
+_NLTK_CHECKED = False
+
+
+def _ensure_nltk_data() -> None:
+    """Download NLTK corpora once if missing, so fresh clones behave identically.
+
+    Falls back silently when downloads are unavailable; callers keep their
+    existing graceful fallbacks.
+    """
+    global _NLTK_CHECKED
+    if _NLTK_CHECKED:
+        return
+    _NLTK_CHECKED = True
+    packages = (
+        ("stopwords", "corpora/stopwords"),
+        ("wordnet", "corpora/wordnet"),
+        ("punkt_tab", "tokenizers/punkt_tab"),
+    )
+    for package, resource in packages:
+        try:
+            nltk.data.find(resource)
+        except LookupError:
+            try:
+                nltk.download(package, quiet=True)
+            except Exception:
+                pass
+
+
 @lru_cache(maxsize=1)
 def _get_stopwords() -> set[str]:
+    _ensure_nltk_data()
     try:
         return set(stopwords.words("english"))
     except LookupError:
@@ -242,6 +271,7 @@ def _get_stopwords() -> set[str]:
 
 @lru_cache(maxsize=1)
 def _get_lemmatizer() -> WordNetLemmatizer | None:
+    _ensure_nltk_data()
     try:
         lemmatizer = WordNetLemmatizer()
         lemmatizer.lemmatize("running")
@@ -252,6 +282,7 @@ def _get_lemmatizer() -> WordNetLemmatizer | None:
 
 def preprocess_text(text: str) -> str:
     """Clean, tokenize, remove stopwords, and lemmatize text using NLTK."""
+    _ensure_nltk_data()
     cleaned = re.sub(r"https?://\S+|www\.\S+", " ", text)
     cleaned = re.sub(r"\S+@\S+", " ", cleaned)
     cleaned = re.sub(r"[^A-Za-z0-9+#./\s-]", " ", cleaned)

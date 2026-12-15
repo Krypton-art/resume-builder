@@ -41,7 +41,7 @@ python -m venv .venv
 # Download the spaCy model used for named entity recognition
 .\.venv\Scripts\python.exe -m spacy download en_core_web_sm
 
-# Optional: NLTK corpora for lemmatization/stopwords (the app falls back gracefully without them)
+# NLTK corpora for lemmatization/stopwords (the app also attempts this download automatically on first use)
 .\.venv\Scripts\python.exe -c "import nltk; nltk.download('stopwords'); nltk.download('wordnet'); nltk.download('punkt_tab')"
 
 # Run the Flask app locally
