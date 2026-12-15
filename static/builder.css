@@ -6,7 +6,7 @@
   --line-strong: #cdd7e4;
   --ink: #17243a;
   --ink-soft: #3d4d64;
-  --muted: #6a798e;
+  --muted: #5b697c;
   --blue: #1d5fd8;
   --blue-deep: #1747a8;
   --teal: #0f766e;
@@ -36,15 +36,6 @@
   padding-bottom: 18px;
   margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
-}
-
-.eyebrow {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--teal);
 }
 
 .workspace-title h1 {
@@ -206,7 +197,7 @@
 }
 
 .pane-note {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -248,7 +239,7 @@
   border-radius: 5px;
   background: var(--teal-soft);
   color: var(--teal-ink);
-  font-size: 0.63rem;
+  font-size: 0.69rem;
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -335,7 +326,7 @@
   border-radius: 5px;
   background: #ffffff;
   color: var(--muted);
-  font-size: 0.64rem;
+  font-size: 0.69rem;
   font-weight: 700;
 }
 
@@ -422,7 +413,7 @@
 }
 
 .builder-shell .jd-input::placeholder {
-  color: #94a0b1;
+  color: #5f6d80;
 }
 
 .builder-shell .jd-input:focus-visible {
@@ -519,7 +510,7 @@
   border-radius: 4px;
   background: #eef1f5;
   color: var(--muted);
-  font-size: 0.6rem;
+  font-size: 0.69rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
