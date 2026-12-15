@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "contact": {
+    "name": "Ada Lovelace",
+    "title": "Engineer",
+    "email": "ada@example.com",
+    "phone": "+1 555 010 1234",
+    "location": "London",
+    "linkedin": "https://linkedin.com/in/ada",
+    "github": "https://github.com/ada",
+    "website": "javascript:alert(1)"
+  },
+  "summary": "Builds reliable systems.\u0000",
+  "experience": [
+    {
+      "role": "Software Engineer",
+      "company": "Analytical Engines",
+      "location": "London",
+      "start": "2020",
+      "end": "Present",
+      "current": true,
+      "bullets": ["Built systems.", "Led team."]
+    }
+  ],
+  "education": [],
+  "projects": [],
+  "skills": [{"category": "Languages", "items": ["Python", "SQL"]}],
+  "certifications": []
+}
