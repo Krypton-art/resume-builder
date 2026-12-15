@@ -28,6 +28,10 @@ _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_RE = re.compile(r"(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}")
 _LINKEDIN_RE = re.compile(r"(?:https?://)?(?:www\.)?linkedin\.com/in/[A-Za-z0-9_-]+/?", re.I)
 _GITHUB_RE = re.compile(r"(?:https?://)?(?:www\.)?github\.com/[A-Za-z0-9_-]+/?", re.I)
+_PLACE_RE = re.compile(
+    r"\b([A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,3}),\s*"
+    r"([A-Z][A-Za-z.'-]*(?:\s+[A-Z][A-Za-z.'-]*){0,3})\b"
+)
 
 _SECTION_HEADERS = {
     "summary": {"summary", "profile", "objective", "about", "professional summary"},
@@ -136,27 +140,45 @@ def _split_sections(text: str) -> dict[str, list[str]]:
     return sections
 
 
-def _extract_contact(text: str, header_lines: list[str], doc) -> dict[str, str | None]:
+def _extract_contact(text: str, header_lines: list[str]) -> dict[str, str | None]:
     email_m = _EMAIL_RE.search(text)
     phone_m = _PHONE_RE.search(text)
     linkedin_m = _LINKEDIN_RE.search(text)
     github_m = _GITHUB_RE.search(text)
 
+    # Contact details belong to the header, not to arbitrary body text. NER over
+    # the whole document routinely mislabels section content as PERSON/GPE.
+    header_text = "\n".join(header_lines)
+    header_doc = _get_nlp()(header_text) if header_text else None
+
     name: str | None = None
-    for ent in doc.ents:
-        if ent.label_ == "PERSON" and len(ent.text.split()) >= 2:
-            name = ent.text.strip()
-            break
-    if not name and header_lines:
+    if header_lines:
         first_line = header_lines[0].split("|")[0].strip()
-        if 2 <= len(first_line.split()) <= 4 and "@" not in first_line and not any(ch.isdigit() for ch in first_line):
+        words = first_line.split()
+        if (
+            2 <= len(words) <= 4
+            and "@" not in first_line
+            and not any(ch.isdigit() for ch in first_line)
+            and all(ch.isalpha() or ch in " .'-" for ch in first_line)
+        ):
             name = first_line
+    if not name and header_doc is not None:
+        for ent in header_doc.ents:
+            if ent.label_ == "PERSON" and len(ent.text.split()) >= 2:
+                name = ent.text.strip()
+                break
 
     location: str | None = None
-    for ent in doc.ents:
-        if ent.label_ == "GPE":
-            location = ent.text.strip()
+    for line in header_lines[1:]:
+        place_m = _PLACE_RE.search(line)
+        if place_m:
+            location = f"{place_m.group(1)}, {place_m.group(2)}"
             break
+    if not location and header_doc is not None:
+        for ent in header_doc.ents:
+            if ent.label_ == "GPE":
+                location = ent.text.strip()
+                break
 
     return {
         "name": name,
@@ -308,7 +330,7 @@ def parse_resume(text: str) -> dict[str, Any]:
     doc = nlp(text)
     sections = _split_sections(text)
 
-    contact = _extract_contact(text, sections.get("header", []), doc)
+    contact = _extract_contact(text, sections.get("header", []))
     skills = _extract_skills(doc, text)
     education = _extract_education(sections.get("education", []), text)
     experience = _extract_experience(sections.get("experience", []), text)
