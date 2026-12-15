@@ -76,7 +76,7 @@ CASES = [
             "contact": {
                 "name": "ARJUN MEHTA",
                 "location": "Pune, Maharashtra",
-                "phone": " +91 90000 12345",
+                "phone": "+91 90000 12345",
                 "email": "arjun.mehta@example.com",
                 "linkedin": None,
                 "github": "https://github.com/Krypton-art",
