@@ -1,8 +1,12 @@
 """Builder HTTP route contracts: RED phase."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from app import create_app
 from resume_builder.schema import normalize_document
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def minimal_doc():
@@ -74,3 +78,25 @@ def test_parse_legacy_error_shape_unchanged():
     res = client.post("/api/parse", json={"text": "  "})
     assert res.status_code == 400
     assert isinstance(res.get_json()["error"], str)
+
+
+def test_index_has_build_from_scratch_cta_and_builder_handoff_button():
+    app = create_app()
+    client = app.test_client()
+    html = client.get("/").data.decode("utf-8")
+
+    assert 'href="/builder"' in html
+    assert "Build from scratch" in html
+    assert 'id="openInBuilder"' in html
+    assert "Open in Builder" in html
+
+
+def test_parser_and_builder_share_handoff_key_and_storage_flow():
+    app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+
+    assert "resume-builder:handoff-v1" in app_js
+    assert "resume-builder:handoff-v1" in main_js
+    assert "sessionStorage.setItem" in app_js
+    assert "sessionStorage.getItem" in main_js
+    assert "sessionStorage.removeItem" in main_js
