@@ -5,6 +5,9 @@ import io
 from typing import Any
 
 from docx import Document
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 
 from resume_builder.schema import normalize_document, safe_resume_filename
 
@@ -22,13 +25,59 @@ def export_filename(name: Any) -> str:
     return safe_resume_filename(name)
 
 
-def _contact_line(contact: dict[str, Any]) -> str:
-    values = [
-        contact.get("title", ""), contact.get("email", ""), contact.get("phone", ""),
-        contact.get("location", ""), contact.get("linkedin", ""),
-        contact.get("github", ""), contact.get("website", ""),
-    ]
-    return " | ".join(str(v).strip() for v in values if str(v).strip())
+def _add_hyperlink(paragraph, url: str, text: str) -> None:
+    """Append a styled external hyperlink run to a paragraph."""
+    r_id = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), r_id)
+
+    run = OxmlElement("w:r")
+    r_pr = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "0563C1")
+    r_pr.append(color)
+    underline = OxmlElement("w:u")
+    underline.set(qn("w:val"), "single")
+    r_pr.append(underline)
+    run.append(r_pr)
+
+    text_el = OxmlElement("w:t")
+    text_el.text = text
+    run.append(text_el)
+    hyperlink.append(run)
+    paragraph._p.append(hyperlink)
+
+
+def _add_contact_line(doc: Document, contact: dict[str, Any]) -> bool:
+    """Render the contact line, linking email/LinkedIn/GitHub/website."""
+    segments: list[tuple[str, str]] = []  # (display text, url or "")
+    title = str(contact.get("title", "")).strip()
+    if title:
+        segments.append((title, ""))
+    email = str(contact.get("email", "")).strip()
+    if email:
+        mailto = f"mailto:{email}" if "@" in email and " " not in email else ""
+        segments.append((email, mailto))
+    for key in ("phone", "location"):
+        value = str(contact.get(key, "")).strip()
+        if value:
+            segments.append((value, ""))
+    for key in ("linkedin", "github", "website"):
+        value = str(contact.get(key, "")).strip()
+        if value:
+            segments.append((value, value))
+
+    if not segments:
+        return False
+    paragraph = doc.add_paragraph()
+    for index, (text, url) in enumerate(segments):
+        if index:
+            paragraph.add_run(" | ")
+        if url:
+            _add_hyperlink(paragraph, url, text)
+        else:
+            paragraph.add_run(text)
+    return True
 
 
 def _add_section(doc: Document, entries: list[dict[str, Any]], formatter):
@@ -40,9 +89,7 @@ def build_docx(document: Any) -> bytes:
     data = normalize_document(document)
     doc = Document()
     doc.add_heading(data["contact"]["name"] or "Resume", level=0)
-    contact_line = _contact_line(data["contact"])
-    if contact_line:
-        doc.add_paragraph(contact_line)
+    _add_contact_line(doc, data["contact"])
 
     def summary(target, _entry):
         target.add_heading("SUMMARY", level=1)
@@ -67,9 +114,14 @@ def build_docx(document: Any) -> bytes:
             target.add_paragraph(line)
 
     def projects(target, entry):
-        line = " - ".join(v for v in (entry["name"], entry["link"]) if v)
-        if line:
-            target.add_paragraph(line)
+        if entry["name"] or entry["link"]:
+            paragraph = target.add_paragraph()
+            if entry["name"]:
+                paragraph.add_run(entry["name"])
+            if entry["link"]:
+                if entry["name"]:
+                    paragraph.add_run(" - ")
+                _add_hyperlink(paragraph, entry["link"], entry["link"])
         for bullet in entry["bullets"]:
             if bullet.strip():
                 target.add_paragraph(bullet, style="List Bullet")
