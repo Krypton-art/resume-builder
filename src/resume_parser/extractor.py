@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import zipfile
 from pathlib import Path
 
 from docx import Document
@@ -123,6 +124,43 @@ def _extract_with_pypdf(data: bytes) -> str:
     return "\n".join(pages)
 
 
+_MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
+_MAX_DOCX_COMPRESSION_RATIO = 100
+
+
+def _validate_pdf_magic(data: bytes) -> None:
+    if not data.lstrip(b" \t\r\n").startswith(b"%PDF-"):
+        raise UnsupportedFormatError(
+            "File is not a valid PDF (missing %PDF header). Supported formats: PDF, DOCX, TXT."
+        )
+
+
+def _validate_docx(data: bytes) -> None:
+    if not data.startswith(b"PK\x03\x04"):
+        raise UnsupportedFormatError(
+            "File is not a valid DOCX (expected a ZIP archive). Supported formats: PDF, DOCX, TXT."
+        )
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            infos = zf.infolist()
+    except zipfile.BadZipFile as err:
+        raise UnsupportedFormatError(
+            "File is not a valid DOCX (corrupt ZIP archive). Supported formats: PDF, DOCX, TXT."
+        ) from err
+    if "word/document.xml" not in {info.filename for info in infos}:
+        raise UnsupportedFormatError(
+            "File is not a valid DOCX (missing word/document.xml). Supported formats: PDF, DOCX, TXT."
+        )
+    total_size = sum(info.file_size for info in infos)
+    compressed_size = sum(info.compress_size for info in infos)
+    if total_size > _MAX_DOCX_UNCOMPRESSED_BYTES or (
+        compressed_size and total_size / compressed_size > _MAX_DOCX_COMPRESSION_RATIO
+    ):
+        raise UnsupportedFormatError(
+            "DOCX appears to be a zip bomb or excessively large archive."
+        )
+
+
 def extract_text_from_pdf_bytes(data: bytes) -> str:
     """Extract text from raw PDF bytes.
 
@@ -130,6 +168,7 @@ def extract_text_from_pdf_bytes(data: bytes) -> str:
     keep the legacy pypdf extraction, whose merged lines the parser's
     heuristics were validated against.
     """
+    _validate_pdf_magic(data)
     candidate: tuple[str, bool] | None = None
     try:
         candidate = _extract_with_pymupdf(data)
@@ -154,6 +193,7 @@ def extract_text_from_pdf_bytes(data: bytes) -> str:
 
 def extract_text_from_docx_bytes(data: bytes) -> str:
     """Extract paragraph and table text from raw DOCX bytes."""
+    _validate_docx(data)
     doc = Document(io.BytesIO(data))
     chunks: list[str] = [p.text.strip() for p in doc.paragraphs if p.text and p.text.strip()]
     for table in doc.tables:
@@ -175,6 +215,10 @@ def extract_text_from_bytes(data: bytes, filename: str) -> str:
         return extract_text_from_pdf_bytes(data)
     if ext == ".docx":
         return extract_text_from_docx_bytes(data)
+    if b"\x00" in data[:8192]:
+        raise UnsupportedFormatError(
+            "File appears to be binary, not plain text. Supported formats: PDF, DOCX, TXT."
+        )
     return data.decode("utf-8", errors="replace").strip()
 
 
