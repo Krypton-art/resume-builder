@@ -120,6 +120,20 @@ def test_extract_pdf_image_only_raises_scanned_error():
         extract_text_from_bytes(_image_only_pdf(), "resume.pdf")
 
 
+def test_extract_pdf_falls_back_to_ocr_when_embedded_text_missing(monkeypatch):
+    import resume_parser.extractor as extractor
+
+    monkeypatch.setattr(extractor, "_try_ocr_pdf", lambda data: "OCR extracted resume text")
+    assert extract_text_from_bytes(_image_only_pdf(), "resume.pdf") == "OCR extracted resume text"
+
+
+def test_try_ocr_pdf_returns_none_without_tesseract_or_text():
+    import resume_parser.extractor as extractor
+
+    # Blank image: either Tesseract is unavailable, or OCR finds no text.
+    assert not extractor._try_ocr_pdf(_image_only_pdf())
+
+
 def test_parse_endpoint_reports_scanned_pdf():
     client = create_app().test_client()
     res = client.post(
