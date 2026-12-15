@@ -261,10 +261,14 @@ Resume Classifier Service | https://github.com/example/resume-classifier
 - Added spaCy NER extraction.
 Portfolio Website
 - Built a personal site with React.
+Chat App
+(simple demo)
+- Built chat UI.
 
 CERTIFICATIONS
 AWS Certified Cloud Practitioner - Amazon | 2023
 Google Data Analytics Certificate 2022
+Web Development Bootcamp - HTML, CSS, JavaScript, React 2024
 """
 
 
@@ -447,16 +451,18 @@ def test_parse_resume_extracts_summary_projects_and_certifications():
     )
 
     projects = parsed["projects"]
-    assert len(projects) == 2
+    assert len(projects) == 3
     assert projects[0]["name"] == "Resume Classifier Service"
     assert projects[0]["link"] == "https://github.com/example/resume-classifier"
     assert projects[0]["bullets"] == ["Built a Flask classifier API.", "Added spaCy NER extraction."]
     assert projects[1]["name"] == "Portfolio Website"
     assert projects[1]["link"] == ""
     assert projects[1]["bullets"] == ["Built a personal site with React."]
+    assert projects[2]["name"] == "Chat App (simple demo)"
+    assert projects[2]["bullets"] == ["Built chat UI."]
 
     certifications = parsed["certifications"]
-    assert len(certifications) == 2
+    assert len(certifications) == 3
     assert certifications[0] == {
         "name": "AWS Certified Cloud Practitioner",
         "issuer": "Amazon",
@@ -466,6 +472,11 @@ def test_parse_resume_extracts_summary_projects_and_certifications():
         "name": "Google Data Analytics Certificate",
         "issuer": "",
         "year": "2022",
+    }
+    assert certifications[2] == {
+        "name": "Web Development Bootcamp - HTML, CSS, JavaScript, React",
+        "issuer": "",
+        "year": "2024",
     }
 
 
