@@ -65,6 +65,24 @@ def test_caps_are_applied():
     assert len(out["skills"][0]["items"][0]) <= 2048
 
 
+def test_skill_cap_drops_overflow_entries_in_both_runtimes():
+    doc = minimal_doc(skills=[
+        {"category": "Languages", "items": [f"s{i}" for i in range(40)]},
+        {"category": "Web & Frameworks", "items": [f"w{i}" for i in range(40)]},
+    ])
+    py_out = normalize_document(doc)
+    assert sum(len(s["items"]) for s in py_out["skills"]) == 64
+    assert len(py_out["skills"]) == 2
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    root = Path(__file__).resolve().parents[1]
+    script = root / "tests" / "js_skill_cap_check.mjs"
+    result = subprocess.run([node, str(script)], capture_output=True, text=True, cwd=root)
+    assert result.returncode == 0, result.stderr
+
+
 def test_javascript_schema_matches_python_on_shared_fixture():
     fixture = ROOT / "tests" / "fixtures" / "resume_v1.json"
     assert fixture.exists(), "shared fixture must exist"

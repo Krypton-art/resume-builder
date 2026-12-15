@@ -4,7 +4,7 @@ import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
 import { normalizeDocument } from './schema.js'
 import {
-  STORAGE_KEY, getDocument, getRevision, load, replaceDocument, save, subscribe, update,
+  STORAGE_KEY, getDocument, getRevision, isDirty, load, replaceDocument, save, subscribe, update,
 } from './store.js'
 
 const editor = document.getElementById('editor')
@@ -28,6 +28,11 @@ function showWarning(message) {
   warning.hidden = false
 }
 
+function clearReviewState() {
+  highlight = new Set()
+  reviewPanel.replaceChildren()
+}
+
 function paint(doc) {
   renderDocument(doc, preview)
   for (const path of highlight) {
@@ -35,7 +40,6 @@ function paint(doc) {
     const node = preview.querySelector(`[data-entry-id="${CSS.escape(id)}"]`)
     if (node) node.classList.add('flash')
   }
-  renderEditor(doc, editor)
 }
 
 function queuePaint(doc) {
@@ -85,6 +89,9 @@ editor.addEventListener('input', event => {
   const path = event.target.dataset.path
   if (!path) return
   update(path, event.target.value)
+  queuePaint(getDocument())
+  scheduleSave()
+  scheduleReview()
 })
 
 editor.addEventListener('click', event => {
@@ -109,15 +116,19 @@ editor.addEventListener('click', event => {
 })
 
 jdInput.addEventListener('input', scheduleReview)
-subscribe(doc => {
-  queuePaint(doc)
-  scheduleSave()
-  scheduleReview()
+subscribe((doc, meta) => {
+  if (meta.type === 'replace' || meta.type === 'structural') {
+    renderEditor(doc, editor)
+    clearReviewState()
+    scheduleReview()
+    scheduleSave()
+  }
 })
 
 document.querySelector('[data-action="new"]').addEventListener('click', () => {
   if (!confirm('Replace the current draft with a blank resume?')) return
-  replaceDocument({ version: 1 })
+  jdInput.value = ''
+  replaceDocument({ version: 1 }, { resetRevision: true })
 })
 document.querySelector('[data-action="print"]').addEventListener('click', () => window.print())
 document.querySelector('[data-action="docx"]').addEventListener('click', async () => {
@@ -151,18 +162,21 @@ document.getElementById('import-parsed').addEventListener('change', async event 
     if (!res.ok) throw new Error(payload.error || `Import failed (${res.status})`)
     const imported = parseToDocument(payload)
     const label = `${imported.skills.reduce((n, s) => n + s.items.length, 0)} skills, ${imported.experience.length} roles, ${imported.education.length} degrees found. Replace draft?`
-    if (confirm(label)) replaceDocument(imported)
+    if (confirm(label)) {
+      jdInput.value = ''
+      replaceDocument(imported, { resetRevision: true })
+    }
   } catch (err) {
     showWarning(`Import failed: ${err.message}`)
   }
 })
-
 document.getElementById('load-json').addEventListener('change', async event => {
   const file = event.target.files?.[0]
   if (!file) return
   try {
     const doc = normalizeDocument(JSON.parse(await file.text()))
-    replaceDocument(doc)
+    jdInput.value = ''
+    replaceDocument(doc, { resetRevision: true })
   } catch (err) {
     showWarning(`Could not load JSON: ${err.message}`)
   }
@@ -173,18 +187,29 @@ document.querySelector('[data-action="keep-mine"]').addEventListener('click', ()
 document.querySelector('[data-action="reload-tab"]').addEventListener('click', () => {
   const result = load()
   if (!result.ok) showWarning(result.message)
+  jdInput.value = ''
+  clearReviewState()
+  renderEditor(getDocument(), editor)
   tabWarning.hidden = true
+  scheduleReview()
 })
 window.addEventListener('storage', event => {
   if (event.key === STORAGE_KEY && event.newValue) tabWarning.hidden = false
+  if (event.key === STORAGE_KEY && event.newValue && !isDirty()) {
+    const result = load()
+    if (!result.ok) showWarning(result.message)
+    renderEditor(getDocument(), editor)
+    clearReviewState()
+    scheduleReview()
+  }
 })
 
 const loaded = load()
-if (!loaded.ok) showWarning(loaded.message)
+renderEditor(getDocument(), editor)
+paint(getDocument())
 if (loaded.loaded) {
-  const parsed = getDocument()
-  paint(parsed)
   runReview().catch(() => {})
 } else {
-  paint(getDocument())
+  scheduleReview()
 }
+if (!loaded.ok) showWarning(loaded.message)

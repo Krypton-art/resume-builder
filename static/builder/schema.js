@@ -3,6 +3,7 @@ export const VERSION = 1
 const MAX_STR = 2048
 const MAX_SECTION = 50
 const MAX_BULLETS = 12
+const MAX_SKILL_ITEMS = 64
 const MAX_SKILLS = 64
 const CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g
 
@@ -33,6 +34,13 @@ export function safeUrl(value) {
   return /^(?:https?:\/\/|mailto:)/i.test(text) ? text : ''
 }
 
+export function editorUrlValue(value) {
+  const text = cleanText(value).trim()
+  if (!text) return ''
+  if (/^(?:javascript|data|vbscript):/i.test(text.replace(/[\s\u0000-\u001f]/g, ''))) return ''
+  return text
+}
+
 function newId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
@@ -54,7 +62,8 @@ function normalizeEntry(section, value, used) {
     if (key === 'id') continue
     if (key === 'bullets' || key === 'items') {
       const source = Array.isArray(raw[key]) ? raw[key] : []
-      entry[key] = source.slice(0, MAX_BULLETS).map(v => cleanText(v))
+      const limit = key === 'items' ? MAX_SKILL_ITEMS : MAX_BULLETS
+      entry[key] = source.slice(0, limit).map(v => cleanText(v))
     } else if (key === 'current') {
       entry[key] = Boolean(raw[key])
     } else {
@@ -83,11 +92,15 @@ export function normalizeDocument(document) {
     let entries = source.slice(0, MAX_SECTION).map(item => normalizeEntry(section, item, used))
     if (section === 'skills') {
       let total = 0
-      entries = entries.filter(entry => {
-        entry.items = entry.items.slice(0, Math.max(0, MAX_SKILLS - total))
+      const capped = []
+      for (const entry of entries) {
+        const remaining = MAX_SKILLS - total
+        if (remaining <= 0) break
+        entry.items = entry.items.slice(0, remaining)
         total += entry.items.length
-        return total <= MAX_SKILLS
-      })
+        capped.push(entry)
+      }
+      entries = capped
     }
     out[section] = entries
   }

@@ -10,6 +10,7 @@ VERSION = 1
 MAX_STR = 2048
 MAX_SECTION = 50
 MAX_BULLETS = 12
+MAX_SKILL_ITEMS = 64
 MAX_SKILLS = 64
 MAX_JD = 20 * 1024
 ALLOWED_URL = re.compile(r"^(?:https?://|mailto:)", re.I)
@@ -76,7 +77,8 @@ def _normalize_entry(section: str, value: Any, used: set[str]) -> dict[str, Any]
             source = raw.get(key)
             if not isinstance(source, list):
                 source = []
-            entry[key] = [clean_text(v) for v in source[:MAX_BULLETS]]
+            limit = MAX_SKILL_ITEMS if key == "items" else MAX_BULLETS
+            entry[key] = [clean_text(v) for v in source[:limit]]
             continue
         if key == "current":
             entry[key] = bool(raw.get(key, False))

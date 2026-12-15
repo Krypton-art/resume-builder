@@ -6,7 +6,6 @@ export async function review(document, jd, revision) {
   if (key === lastKey) return null
   if (controller) controller.abort()
   controller = new AbortController()
-  lastKey = key
   try {
     const res = await fetch('/api/review', {
       method: 'POST',
@@ -16,8 +15,10 @@ export async function review(document, jd, revision) {
     })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error?.message || `Review failed (${res.status})`)
+    lastKey = key
     return data
   } catch (err) {
+    lastKey = null
     if (err.name === 'AbortError') return null
     throw err
   }
