@@ -31,3 +31,21 @@ jobs:
           node tests/js_handoff_check.mjs
           node tests/js_importer_check.mjs
           node tests/js_drafts_check.mjs
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python dependencies
+        run: pip install -r requirements.lock.txt
+      - name: Install Playwright
+        run: |
+          pip install playwright==1.66.0
+          python -m playwright install --with-deps chromium
+      - name: Download NLTK corpora
+        run: python -c "import nltk; nltk.download('stopwords'); nltk.download('wordnet'); nltk.download('punkt_tab')"
+      - name: Run browser E2E tests
+        run: python -m pytest -q tests/e2e/test_browser_flow.py
