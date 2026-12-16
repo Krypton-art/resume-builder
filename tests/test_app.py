@@ -50,6 +50,21 @@ def test_health_index_and_metrics_endpoints():
     assert "999px" not in css
 
 
+def test_shipped_model_is_tracked_and_loads_eagerly():
+    import subprocess
+
+    tracked = subprocess.run(
+        ["git", "ls-files", "models/resume_classifier.joblib"],
+        capture_output=True, text=True,
+        cwd=Path(__file__).resolve().parents[1],
+    ).stdout.strip()
+    assert tracked == "models/resume_classifier.joblib"
+
+    app = create_app()
+    res = app.test_client().get("/api/health")
+    assert res.get_json()["model_loaded"] is True
+
+
 def test_health_reports_unloaded_model_when_model_missing(tmp_path):
     app = create_app(model_path=tmp_path / "missing.joblib", metrics_path=tmp_path / "metrics.json")
     res = app.test_client().get("/api/health")
