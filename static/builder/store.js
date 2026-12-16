@@ -3,6 +3,7 @@ import { editorUrlValue, normalizeDocument, normalizeEditorDocument } from './sc
 const KEY = 'resume-builder-document-v1'
 const INDEX_KEY = 'resume-builder-drafts-index-v1'
 const DRAFT_PREFIX = 'resume-builder-draft-'
+const HISTORY_PREFIX = 'resume-builder-history-'
 const HISTORY_LIMIT = 50
 const COALESCE_MS = 1000
 
@@ -85,6 +86,31 @@ function clearHistory() {
   lastEdit = { path: null, at: 0 }
 }
 
+function historyKey(id) {
+  return `${HISTORY_PREFIX}${id}-v1`
+}
+
+function persistHistory() {
+  try {
+    if (!index?.currentId) return
+    sessionStorage.setItem(historyKey(index.currentId), JSON.stringify({ past, future }))
+  } catch { /* session storage may be unavailable */ }
+}
+
+function restoreHistory() {
+  past = []
+  future = []
+  lastEdit = { path: null, at: 0 }
+  try {
+    if (!index?.currentId) return
+    const raw = sessionStorage.getItem(historyKey(index.currentId))
+    if (!raw) return
+    const parsed = JSON.parse(raw)
+    if (Array.isArray(parsed?.past)) past = parsed.past.slice(-HISTORY_LIMIT)
+    if (Array.isArray(parsed?.future)) future = parsed.future.slice(-HISTORY_LIMIT)
+  } catch { /* ignore corrupt history */ }
+}
+
 function pushHistory(pathKey = null) {
   const now = Date.now()
   if (pathKey && lastEdit.path === pathKey && now - lastEdit.at < COALESCE_MS) {
@@ -95,6 +121,7 @@ function pushHistory(pathKey = null) {
   if (past.length > HISTORY_LIMIT) past.shift()
   future = []
   lastEdit = { path: pathKey, at: now }
+  persistHistory()
 }
 
 function applySnapshot(snapshot) {
@@ -112,6 +139,7 @@ export function undo() {
   if (!past.length) return false
   future.push(structuredClone(doc))
   applySnapshot(past.pop())
+  persistHistory()
   return true
 }
 
@@ -119,6 +147,7 @@ export function redo() {
   if (!future.length) return false
   past.push(structuredClone(doc))
   applySnapshot(future.pop())
+  persistHistory()
   return true
 }
 
@@ -192,7 +221,7 @@ export function switchDraft(id) {
     return false
   }
   index.currentId = id
-  clearHistory()
+  restoreHistory()
   revision += 1
   dirty = false
   try { writeIndex() } catch { /* ignore */ }
@@ -246,7 +275,7 @@ export function deleteDraft(id) {
     } catch {
       doc = normalizeDocument({ version: 1 })
     }
-    clearHistory()
+    restoreHistory()
     dirty = false
   }
   try { writeIndex() } catch { /* ignore */ }
@@ -334,6 +363,11 @@ export function deleteAllDrafts() {
   try {
     localStorage.removeItem(KEY)
     localStorage.removeItem(INDEX_KEY)
+  } catch { /* ignore */ }
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(HISTORY_PREFIX)) sessionStorage.removeItem(key)
+    }
   } catch { /* ignore */ }
   index = null
   doc = normalizeDocument({ version: 1 })
@@ -428,7 +462,7 @@ export function load() {
     if (loadedDoc) {
       doc = normalizeDocument(loadedDoc)
       dirty = false
-      clearHistory()
+      restoreHistory()
       return { ok: true, loaded: true }
     }
     return { ok: true, loaded: false }
