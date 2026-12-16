@@ -269,6 +269,7 @@ CERTIFICATIONS
 AWS Certified Cloud Practitioner - Amazon | 2023
 Google Data Analytics Certificate 2022
 Web Development Bootcamp - HTML, CSS, JavaScript, React 2024
+Full Stack Web Development: freeCodeCamp (2025) | Comprehensive course covering HTML, CSS
 """
 
 
@@ -462,7 +463,7 @@ def test_parse_resume_extracts_summary_projects_and_certifications():
     assert projects[2]["bullets"] == ["Built chat UI."]
 
     certifications = parsed["certifications"]
-    assert len(certifications) == 3
+    assert len(certifications) == 4
     assert certifications[0] == {
         "name": "AWS Certified Cloud Practitioner",
         "issuer": "Amazon",
@@ -478,6 +479,38 @@ def test_parse_resume_extracts_summary_projects_and_certifications():
         "issuer": "",
         "year": "2024",
     }
+    assert certifications[3] == {
+        "name": "Full Stack Web Development",
+        "issuer": "freeCodeCamp",
+        "year": "2025",
+    }
+
+
+GLYPH_PROJECTS_RESUME = """Jane Doe
+jane.doe@example.com
+
+PROJECTS
+Alpha System |Python, Flask 2024
+� Built the alpha system for tracking
+records and reporting.
+� Added charts.
+Beta Tool
+- Built beta tool.
+"""
+
+
+def test_projects_handle_glyph_bullets_and_wrapped_continuations():
+    parsed = parse_resume(GLYPH_PROJECTS_RESUME)
+    projects = parsed["projects"]
+    assert len(projects) == 2
+    assert projects[0]["name"] == "Alpha System"
+    assert projects[0]["link"] == ""
+    assert projects[0]["bullets"] == [
+        "Built the alpha system for tracking records and reporting.",
+        "Added charts.",
+    ]
+    assert projects[1]["name"] == "Beta Tool"
+    assert projects[1]["bullets"] == ["Built beta tool."]
 
 
 def test_builtin_sample_resumes_in_app_js_still_parse():
