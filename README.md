@@ -38,7 +38,7 @@ Builder editor with local draft storage and deterministic review:
 ```powershell
 # Create a virtual environment and install dependencies
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
 
 # Download the spaCy model used for named entity recognition
 .\.venv\Scripts\python.exe -m spacy download en_core_web_sm
