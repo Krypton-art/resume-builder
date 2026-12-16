@@ -346,6 +346,48 @@ export function deleteAllDrafts() {
   return true
 }
 
+export function importAllDrafts(backup) {
+  const entries = Array.isArray(backup?.drafts) ? backup.drafts : []
+  const imported = []
+  for (const entry of entries) {
+    try {
+      imported.push({
+        sourceId: entry?.id || null,
+        name: String(entry?.name || '').trim() || 'Untitled resume',
+        customName: Boolean(entry?.customName),
+        updatedAt: Number(entry?.updatedAt) || Date.now(),
+        document: normalizeDocument(entry.document),
+      })
+    } catch { /* skip invalid entries */ }
+  }
+  if (!imported.length) return 0
+
+  ensureIndex()
+  for (const meta of index.drafts) {
+    try { localStorage.removeItem(draftKey(meta.id)) } catch { /* ignore */ }
+  }
+  index = { currentId: null, drafts: [] }
+  const documents = new Map()
+  for (const entry of imported) {
+    const id = newDraftId()
+    index.drafts.push({ id, name: entry.name, customName: entry.customName, updatedAt: entry.updatedAt })
+    documents.set(id, entry.document)
+    localStorage.setItem(draftKey(id), JSON.stringify(entry.document))
+    if (backup.currentId && entry.sourceId === backup.currentId) {
+      index.currentId = id
+    }
+  }
+  if (!index.currentId) index.currentId = index.drafts[0].id
+  doc = normalizeDocument(documents.get(index.currentId))
+  clearHistory()
+  revision += 1
+  dirty = false
+  localStorage.setItem(KEY, JSON.stringify(doc))
+  writeIndex()
+  notify({ type: 'replace' })
+  return imported.length
+}
+
 export function save() {
   try {
     ensureIndex()

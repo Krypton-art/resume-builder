@@ -6,7 +6,7 @@ import { normalizeDocument } from './schema.js'
 import {
   INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteAllDrafts, deleteDraft,
   duplicateDraft, exportAllDrafts, getCurrentDraftId,
-  getDocument, getRevision, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
+  getDocument, getRevision, importAllDrafts, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
   save, subscribe, switchDraft, undo, update,
 } from './store.js'
 
@@ -472,8 +472,15 @@ document.getElementById('load-json').addEventListener('change', async event => {
   const file = event.target.files?.[0]
   if (!file) return
   try {
-    const doc = normalizeDocument(JSON.parse(await file.text()))
+    const parsed = JSON.parse(await file.text())
     jdInput.value = ''
+    if (Array.isArray(parsed?.drafts)) {
+      const restored = importAllDrafts(parsed)
+      if (!restored) throw new Error('No valid drafts found in backup file.')
+      showWarning(`Restored ${restored} draft${restored === 1 ? '' : 's'} from backup.`)
+      return
+    }
+    const doc = normalizeDocument(parsed)
     replaceDocument(doc, { resetRevision: true })
   } catch (err) {
     showWarning(`Could not load JSON: ${err.message}`)
