@@ -8,6 +8,7 @@ class MockStorage {
 }
 
 globalThis.localStorage = new MockStorage()
+globalThis.sessionStorage = new MockStorage()
 
 const store = await import('../static/builder/store.js')
 
@@ -96,5 +97,16 @@ const restoredCount = store.importAllDrafts(backup2)
 assert.equal(restoredCount, 1)
 assert.equal(store.getDocument().contact.name, 'Restore Me')
 assert.equal(store.listDrafts()[0].name, 'Restore Me')
+
+// Undo history survives a reload via sessionStorage.
+store.replaceDocument({ version: 1, contact: { name: 'HistBase' } })
+store.save()
+store.update('contact.name', 'HistEdit')
+store.save()
+store.load()
+assert.equal(store.getDocument().contact.name, 'HistEdit')
+assert.equal(store.canUndo(), true)
+assert.equal(store.undo(), true)
+assert.equal(store.getDocument().contact.name, 'HistBase')
 
 console.log('JS drafts/undo check passed')
