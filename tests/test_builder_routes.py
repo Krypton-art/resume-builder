@@ -166,6 +166,12 @@ def test_ci_workflow_pinned_requirements_and_badge():
     for package in ("flask", "scikit-learn", "spacy", "pymupdf"):
         assert any(line.startswith(f"{package}==") for line in requirements.splitlines())
 
+    lock = (ROOT / "requirements.lock.txt").read_text(encoding="utf-8")
+    assert "flask==" in lock
+    assert "spacy==" in lock
+    assert "git-filter-repo" not in lock
+    assert "requirements.lock.txt" in workflow
+
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "actions/workflows/ci.yml/badge.svg" in readme
 
