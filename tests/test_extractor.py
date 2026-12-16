@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import shutil
 import zipfile
 import zlib
 
@@ -132,6 +133,22 @@ def test_try_ocr_pdf_returns_none_without_tesseract_or_text():
 
     # Blank image: either Tesseract is unavailable, or OCR finds no text.
     assert not extractor._try_ocr_pdf(_image_only_pdf())
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="Tesseract not installed")
+def test_ocr_extracts_text_from_rendered_image_pdf():
+    pymupdf = pytest.importorskip("pymupdf")
+    src = pymupdf.open()
+    page = src.new_page(width=612, height=200)
+    page.insert_text((40, 100), "QUICK BROWN FOX 12345", fontsize=24)
+    pix = page.get_pixmap(dpi=200)
+    doc = pymupdf.open()
+    image_page = doc.new_page(width=612, height=792)
+    image_page.insert_image(image_page.rect, pixmap=pix)
+
+    text = extract_text_from_bytes(doc.tobytes(), "scanned.pdf")
+    assert "QUICK" in text.upper()
+    assert "12345" in text
 
 
 def test_parse_endpoint_reports_scanned_pdf():
