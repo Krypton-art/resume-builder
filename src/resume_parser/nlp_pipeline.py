@@ -568,8 +568,8 @@ def _extract_experience(exp_lines: list[str], full_text: str) -> dict[str, Any]:
 
     lines = exp_lines if exp_lines else []
     for line in lines:
-        if line.startswith(("-", "•", "*")):
-            bullet = line.lstrip("-•* ").strip()
+        if line.startswith(("-", "•", "*", "�", "·", "●", "◦", "▪")):
+            bullet = line.lstrip("-•*�·●◦▪ ").strip()
             if current_entry is not None:
                 current_entry["bullets"].append(bullet)
             continue
@@ -627,6 +627,42 @@ _PROJECT_LINK_RE = re.compile(
 )
 
 
+_BULLET_PREFIXES = "-•*�·●◦▪"
+
+
+def _bullet_text(line: str) -> str | None:
+    """Return bullet text when a line starts with a bullet glyph, else None."""
+    if line and line[0] in _BULLET_PREFIXES:
+        return line.lstrip(_BULLET_PREFIXES + " ").strip()
+    return None
+
+
+def _parse_project_title(line: str) -> tuple[str, str]:
+    name = line
+    link = ""
+    parts = re.split(r"\s*(?:\||—|–)\s*|\s-\s+", line, maxsplit=1)
+    if len(parts) == 2:
+        name = parts[0].strip()
+        link_m = _PROJECT_LINK_RE.search(parts[1])
+        if link_m:
+            link = link_m.group(1).rstrip(".,)\"'")
+            if not link.lower().startswith(("http://", "https://")):
+                link = f"https://{link}"
+    return name.strip(), link
+
+
+def _is_project_title(line: str, previous_bullet: str) -> bool:
+    if "|" in line:
+        return True
+    if len(line) > 3 and line.isupper():
+        return True
+    return bool(
+        previous_bullet.rstrip().endswith((".", "!", "?"))
+        and line[:1].isupper()
+        and len(line.split()) <= 9
+    )
+
+
 def _extract_projects(project_lines: list[str]) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
@@ -634,32 +670,28 @@ def _extract_projects(project_lines: list[str]) -> list[dict[str, Any]]:
         line = raw_line.strip()
         if not line:
             continue
-        if line[0] in "-•*":
-            bullet = line.lstrip("-•* ").strip()
+        bullet = _bullet_text(line)
+        if bullet is not None:
             if bullet and current is not None:
                 current["bullets"].append(bullet)
             continue
 
-        name = line
-        link = ""
-        parts = re.split(r"\s*(?:\||—|–)\s*|\s-\s+", line, maxsplit=1)
-        if len(parts) == 2:
-            name = parts[0].strip()
-            link_m = _PROJECT_LINK_RE.search(parts[1])
-            if link_m:
-                link = link_m.group(1).rstrip(".,)\"'")
-                if not link.lower().startswith(("http://", "https://")):
-                    link = f"https://{link}"
-        name = name.strip()
-        # Wrapped titles: consecutive non-bullet lines before any bullet belong
-        # to the same project.
-        if current is not None and not current["bullets"]:
+        name, link = _parse_project_title(line)
+        if current is None:
+            current = {"name": name, "link": link, "bullets": []}
+            entries.append(current)
+        elif not current["bullets"]:
+            # Wrapped titles: consecutive non-bullet lines before any bullet
+            # belong to the same project.
             current["name"] = f"{current['name']} {name}".strip()
             if link and not current["link"]:
                 current["link"] = link
-            continue
-        current = {"name": name, "link": link, "bullets": []}
-        entries.append(current)
+        elif _is_project_title(line, current["bullets"][-1]):
+            current = {"name": name, "link": link, "bullets": []}
+            entries.append(current)
+        else:
+            # Wrapped bullet continuation joins the previous bullet.
+            current["bullets"][-1] = f"{current['bullets'][-1]} {line}".strip()
     return entries
 
 
@@ -675,14 +707,23 @@ def _extract_certifications(cert_lines: list[str]) -> list[dict[str, str]]:
         cleaned = " ".join(cleaned.split()).strip(" |-–—")
         name = cleaned
         issuer = ""
-        sep_m = re.search(r"\s+(?:[-|–—]\s+|by\s+)", cleaned)
-        if sep_m:
-            candidate_name = cleaned[:sep_m.start()].strip()
-            candidate_issuer = cleaned[sep_m.end():].strip(" |-–—")
-            # Long comma lists after the separator are descriptions, not issuers.
-            if candidate_issuer and "," not in candidate_issuer and len(candidate_issuer.split()) <= 5:
-                name = candidate_name
-                issuer = candidate_issuer
+        # "Name: Issuer (year) | Description" format: head before the pipe.
+        head = cleaned.split("|")[0].strip(" |-–—")
+        if ":" in head:
+            name, issuer = (part.strip() for part in head.split(":", 1))
+        else:
+            sep_m = re.search(r"\s+(?:[-|–—]\s+|by\s+)", head)
+            if sep_m:
+                candidate_name = head[:sep_m.start()].strip()
+                candidate_issuer = head[sep_m.end():].strip(" |-–—")
+                # Long comma lists after the separator are descriptions, not issuers.
+                if candidate_issuer and "," not in candidate_issuer and len(candidate_issuer.split()) <= 5:
+                    name = candidate_name
+                    issuer = candidate_issuer
+                else:
+                    name = head
+            else:
+                name = head
         if name:
             results.append({"name": name, "issuer": issuer, "year": year})
     return results
