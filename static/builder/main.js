@@ -140,9 +140,9 @@ function updatePageFit() {
   const warningEl = document.getElementById('page-fit-warning')
   if (!warningEl) return
   const width = preview.clientWidth
-  // Printable text area is roughly 1.4x taller than wide (A4/Letter with
-  // 18mm margins); the on-screen paper uses the same proportion.
-  warningEl.hidden = !(width > 0 && preview.scrollHeight > width * 1.4)
+  // A4 printable area (210x297mm minus 18mm margins) is 1.5x taller than
+  // wide; the on-screen paper uses the same proportion.
+  warningEl.hidden = !(width > 0 && preview.scrollHeight > width * 1.5)
 }
 
 function paint(doc) {
