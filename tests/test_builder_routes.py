@@ -150,6 +150,13 @@ def test_editor_supports_adding_and_removing_bullets_and_items():
     assert "removeItem" in main_js
 
 
+def test_print_page_size_is_explicit_a4_matching_fit_estimate():
+    css = (ROOT / "static" / "builder.css").read_text(encoding="utf-8")
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+    assert "size: A4" in css
+    assert "width * 1.5" in main_js
+
+
 def test_ci_workflow_pinned_requirements_and_badge():
     workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pytest -q" in workflow
