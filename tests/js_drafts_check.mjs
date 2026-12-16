@@ -86,4 +86,15 @@ store.deleteAllDrafts()
 assert.equal(store.listDrafts().length, 1)
 assert.equal(store.getDocument().contact.name, '')
 
+// Backup restore round-trip: export all, wipe, import back.
+store.replaceDocument({ version: 1, contact: { name: 'Restore Me', email: 'restore@example.com' } })
+store.save()
+const backup2 = store.exportAllDrafts()
+store.deleteAllDrafts()
+assert.equal(store.getDocument().contact.name, '')
+const restoredCount = store.importAllDrafts(backup2)
+assert.equal(restoredCount, 1)
+assert.equal(store.getDocument().contact.name, 'Restore Me')
+assert.equal(store.listDrafts()[0].name, 'Restore Me')
+
 console.log('JS drafts/undo check passed')

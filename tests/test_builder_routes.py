@@ -136,6 +136,7 @@ def test_builder_review_offers_one_click_missing_skills_and_import_checks():
     assert "dataset.skill" in main_js
     assert "please review" in main_js
     assert "no email found" in main_js
+    assert "importAllDrafts" in main_js
 
 
 def test_editor_supports_adding_and_removing_bullets_and_items():
