@@ -4,4 +4,5 @@ __pycache__/
 .pytest_cache/
 .nltk_data/
 models/*.joblib
+!models/resume_classifier.joblib
 models/*.pkl
