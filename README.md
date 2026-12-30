@@ -26,7 +26,7 @@ Builder workspace with local draft storage and deterministic review:
   - `GET /terms`: Terms and Conditions page
   - `POST /api/parse`: Multipart file upload (`file`) only; PDF, DOCX, or TXT
   - `GET /api/metrics` and `GET /api/health`
-- **Resume Builder Features**: Named local drafts, undo/redo, JSON backup/restore, deterministic review with job-description keyword/phrase matching and quantified-bullet checks, a **Roast my resume** button that turns findings into playful burns with concrete fixes, print/PDF output, and DOCX export.
+- **Resume Builder Features**: Named local drafts, undo/redo, JSON backup/restore, deterministic review with job-description keyword/phrase matching and quantified-bullet checks, a **Roast my resume** button that turns findings into brutal burns with concrete fixes, print/PDF output, and DOCX export.
   - `GET /api/taxonomy`: Shared skill taxonomy and aliases
   - `POST /api/review`: Score, keyword match, and linter issues for a document
   - `POST /api/roast`: Deterministic roast report (heat, label, burns with fixes) for a document and optional job description

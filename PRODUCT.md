@@ -12,7 +12,7 @@ Primary users are job seekers who already have resume text or a PDF/DOCX/TXT res
 
 ## Product Purpose
 
-The product is a single-page resume builder. Users upload a PDF/DOCX/TXT resume on `/`, have it converted into an editable draft, refine it manually, check it against an optional job description, roast it for playful deterministic feedback, and export it via browser print/PDF or DOCX. Success is a clean, reviewable resume produced without accounts, databases, or third-party model calls.
+The product is a single-page resume builder. Users upload a PDF/DOCX/TXT resume on `/`, have it converted into an editable draft, refine it manually, check it against an optional job description, roast it for brutal deterministic feedback, and export it via browser print/PDF or DOCX. Success is a clean, reviewable resume produced without accounts, databases, or third-party model calls.
 
 ## Positioning
 

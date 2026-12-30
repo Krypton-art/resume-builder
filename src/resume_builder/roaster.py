@@ -1,7 +1,8 @@
-"""Deterministic resume roaster: turns real review findings into playful burns.
+"""Deterministic resume roaster: turns real review findings into brutal burns.
 
 No LLM, no randomness, no network: a roast is a pure function of the document
-and optional job description, and every burn pairs a joke with a concrete fix.
+and optional job description, and every burn pairs a savage joke with a
+concrete fix.
 """
 from __future__ import annotations
 
@@ -83,9 +84,9 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "empty_resume",
             (
-                "This resume is so empty it doubles as a mindfulness exercise.",
-                "I have seen longer grocery lists. At least those had items.",
-                "This is not a resume, it is a blank page with ambition.",
+                "This isn't a resume; it's a blank page with delusions of grandeur.",
+                "I've seen longer text messages. At least those had a point.",
+                "Calling this a resume is generous. It's an empty threat with formatting.",
             ),
             "Start with your name, email, a one-line target title, and one experience or project with two bullets.",
         )
@@ -94,8 +95,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "missing_name",
             (
-                "No name at the top. Recruiters love a mystery, just not this one.",
-                "Anonymous resume: bold strategy, terrible callback rate.",
+                "No name at the top. Recruiters love a mystery, but this is just witness protection.",
+                "Anonymous resume: bold strategy for someone who actually wants to get hired.",
             ),
             "Put your full name and target title at the top of the page.",
         )
@@ -104,8 +105,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "missing_email",
             (
-                "No email address. Carrier pigeon is not ATS-friendly.",
-                "Your contact section has no email, which makes the 'contact' part optional.",
+                "No email address. Carrier pigeon has better ATS integration.",
+                "Your contact section has no email. Even a carrier pigeon would've included a way to reply.",
             ),
             "Add a professional email address at the top of the resume.",
         )
@@ -114,7 +115,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "missing_contact",
             (
-                "No phone, no email. You are less reachable than a celebrity's agent.",
+                "No phone, no email. You're less reachable than a celebrity's burner phone.",
             ),
             "Add an email and a phone number so a recruiter can reach you.",
         )
@@ -122,7 +123,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "missing_phone",
             (
-                "No phone number. Hopefully your inbox is faster than your ringtone.",
+                "No phone number. Good luck being reached by anything slower than telepathy.",
             ),
             "Add a phone number, or make sure your email is impossible to miss.",
         )
@@ -131,8 +132,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "missing_summary",
             (
-                "No summary. Readers are thrown straight into the bullet points with zero warm-up.",
-                "No summary means the hiring manager has to reverse-engineer your whole career from scratch.",
+                "No summary. You just dump recruiters into your career history like a bad tour guide.",
+                "No summary means the hiring manager has to play archaeologist to figure out what you even do.",
             ),
             "Add a 2-3 line summary: target role, years of experience, and one concrete strength.",
         )
@@ -143,8 +144,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
             add(
                 "buzzword_summary",
                 (
-                    f"Your summary says '{listed}'. That is a horoscope, not a qualification.",
-                    f"'{buzzwords[0].title()}' is doing a lot of heavy lifting in that summary.",
+                    f"Your summary says '{listed}'. That's not a qualification, that's a fortune cookie with a LinkedIn account.",
+                    f"'{buzzwords[0].title()}' is doing all the heavy lifting here, and it still has no idea what your job is.",
                 ),
                 "Replace buzzwords with one concrete achievement and a number.",
             )
@@ -152,7 +153,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
             add(
                 "long_summary",
                 (
-                    "Your summary is longer than some of the jobs on your resume.",
+                    "Your summary is longer than some of the jobs on your resume. Nobody asked for the memoir.",
                 ),
                 f"Trim the summary to about 2-3 lines (under {MAX_SUMMARY_CHARS} characters).",
             )
@@ -161,7 +162,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_experience",
             (
-                "No work experience, only projects. Bold of you to let side quests carry the whole resume.",
+                "No work experience, just projects. Bold move letting side quests carry your entire career.",
             ),
             "Add any internship, freelance, or volunteer role, and keep projects as supporting proof.",
         )
@@ -169,8 +170,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_experience",
             (
-                "Experience section: [blank]. Even the heading is embarrassed.",
-                "Your work history is classified information. Recruiters cannot hire what they cannot see.",
+                "Experience section: [blank]. Even the heading is embarrassed to be here.",
+                "Your work history is classified information. Recruiters can't hire what they can't see.",
             ),
             "Add a role, internship, freelance project, or volunteer work with two measurable bullets.",
         )
@@ -178,8 +179,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_bullets",
             (
-                "You listed job titles with no bullets. Schrodinger's employee: hired and unproven at the same time.",
-                "A list of job titles is a LinkedIn history, not a resume.",
+                "Job titles with no bullets. Schrodinger's employee: hired and completely unproven at the same time.",
+                "A list of job titles isn't a resume, it's a LinkedIn history with better formatting.",
             ),
             "Add two to four accomplishment bullets under each role.",
         )
@@ -190,9 +191,9 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "weak_bullet_start",
             (
-                f"'{snippet}' opens like a job posting, not an achievement.",
-                f"'{snippet}' is how you describe a chore, not a career win.",
-                f"'{snippet}' starts with a yawn. Lead with what you actually did.",
+                f"'{snippet}' is the verbal equivalent of a shrug. A job posting has more action than this.",
+                f"'{snippet}' reads like a chore wheel, not an accomplishment.",
+                f"'{snippet}' starts with a yawn. What did you actually do, or did you just exist near the work?",
             ),
             "Swap weak openers for action verbs (Built, Led, Reduced, Automated) and state the outcome.",
         )
@@ -204,8 +205,9 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
             add(
                 "unquantified_bullet",
                 (
-                    f"None of your {len(all_bullets)} bullets contain a single number. 'Did stuff' is not a metric.",
-                    f"{count} out of {len(all_bullets)} bullets are allergic to numbers. Impact without data is just a rumour.",
+                    f"Not one of your {len(all_bullets)} bullets has a number. 'Did stuff' is not a metric, it's a confession.",
+                    f"{count} of {len(all_bullets)} bullets are allergic to numbers. No data, no impact, just vibes and a prayer.",
+                    f"{count} of {len(all_bullets)} bullets have zero numbers. Impressive how much nothing you managed to describe.",
                 ),
                 "Add scale, %, $, or time saved to each bullet so the impact is measurable.",
             )
@@ -213,7 +215,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
             add(
                 "unquantified_bullet",
                 (
-                    f"{count} of your {len(all_bullets)} bullets have no numbers. Quantity is not your strong suit here.",
+                    f"{count} of your {len(all_bullets)} bullets have no numbers. 'Made an impact' is a feeling, not evidence.",
                 ),
                 "Add scale, %, $, or time saved to at least the most important bullets.",
             )
@@ -222,7 +224,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "thin_bullets",
             (
-                "One experience bullet. That is a teaser trailer, not a resume.",
+                "One experience bullet. That's not a resume, that's a teaser for a job you probably didn't do.",
             ),
             "Add at least two accomplishment bullets per role.",
         )
@@ -234,9 +236,9 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "keyword_gap",
             (
-                f"The job description asked for {terms}. You brought vibes.",
-                f"Missing keywords include {terms}. The ATS is not fluent in vibes.",
-                f"{terms} are in the job description and not in your resume. Bold omission.",
+                f"The job description asks for {terms}. You brought vibes and a prayer. Bold.",
+                f"Missing keywords include {terms}. The ATS does not speak 'vibes', and neither does the hiring manager.",
+                f"{terms} are in the job description and somehow absent from your resume. Did you read it, or just apply blindly?",
             ),
             f"Work these into real bullets or skills: {', '.join(missing[:6])}.",
         )
@@ -245,7 +247,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_education",
             (
-                "Education section: missing in action. Did the diploma wander off?",
+                "Education section: missing in action. Did the diploma wander off, or did you just hope nobody would ask?",
                 "No education listed. Either you skipped school or skipped this section; both look suspicious.",
             ),
             "Add your degree, bootcamp, or relevant coursework (or a certifications section).",
@@ -255,8 +257,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_skills",
             (
-                "Skills section: empty. The ATS just swiped left.",
-                "Zero skills listed. Confident, but not helpful to the keyword scanner.",
+                "Skills section: empty. The ATS just swiped left so hard it cracked the screen.",
+                "Zero skills listed. Confident, but completely useless to every keyword scanner on the planet.",
             ),
             "List 8-15 tools, languages, and methods you actually use, grouped by category.",
         )
@@ -264,7 +266,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "thin_skills",
             (
-                f"Only {len(skill_items)} skill listed. That is a starter pack, not a toolkit.",
+                f"Only {len(skill_items)} skill listed. That's not a toolkit, it's a participation trophy.",
             ),
             "Add the rest of the tools, languages, and methods you use regularly.",
         )
@@ -272,7 +274,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "skill_dump",
             (
-                f"{len(skill_items)} skills listed. Your resume is becoming a keyword dump.",
+                f"{len(skill_items)} skills listed. This isn't a resume, it's a keyword dump with a pulse.",
             ),
             f"Trim the skills list to the {MAX_SKILL_ITEMS} most relevant items for the role.",
         )
@@ -281,7 +283,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "experience_missing_dates",
             (
-                "No dates on your experience. Time is optional, apparently.",
+                "No dates on your experience. Time is apparently optional, just like accountability.",
             ),
             "Add start and end years (or mark the role current) for every experience entry.",
         )
@@ -297,8 +299,8 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "thin_header",
             (
-                f"Your header is missing {', '.join(header_gaps)}. Recruiters have to fill in the blanks.",
-                f"No {', '.join(header_gaps)} in the header. Are you local, remote, or hiding in a bunker?",
+                f"Your header is missing {', '.join(header_gaps)}. Recruiters are left playing mad libs with your career.",
+                f"No {', '.join(header_gaps)} in the header. Are you local, remote, or just hiding from recruiters?",
             ),
             "Add a short target title, your city or 'Remote', and one LinkedIn/GitHub/portfolio link.",
         )
@@ -307,7 +309,7 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "no_proof",
             (
-                "No projects and no certifications. Recruiters are asked to take your word for it.",
+                "No projects and no certifications. Recruiters are supposed to just take your word for it? Cute.",
             ),
             "Add one project or certification that backs up your strongest skill.",
         )
@@ -316,9 +318,9 @@ def _candidates(doc: dict[str, Any], jd: str, review: dict[str, Any]) -> list[di
         add(
             "clean_resume",
             (
-                "Honestly? This resume is annoyingly solid. I tried to be mean and failed.",
-                "No obvious flaws. Your biggest weakness is making the rest of us look bad.",
-                "I came to roast and found a well-structured resume. Disappointing.",
+                "Annoyingly solid. I tried to find something to tear apart and honestly, you made it difficult.",
+                "No obvious flaws. Your biggest weakness is making everyone else's resume look like a rough draft.",
+                "I came here to roast you and found a well-structured resume. Deeply disappointing.",
             ),
             "Tailor it to one specific job description and stop making the rest of us look bad.",
         )
@@ -331,7 +333,7 @@ def _label(heat: int) -> str:
     if heat >= 55:
         return "Well Done"
     if heat >= 30:
-        return "Medium Rare"
+        return "Half-Baked"
     if heat >= 10:
         return "Lightly Toasted"
     return "Practically Unroastable"
@@ -339,18 +341,18 @@ def _label(heat: int) -> str:
 
 def _verdict(heat: int) -> str:
     if heat >= 80:
-        return "This needs a rebuild, not a tweak. Start with the fixes below."
+        return "This is not a resume, it's a cry for help formatted in bullet points. Rebuild it from the fixes below."
     if heat >= 55:
-        return "There is a real resume hiding under there. Let's dig it out."
+        return "There is a real resume buried under this mess. Bring a shovel and work through the fixes below."
     if heat >= 30:
-        return "Solid bones, questionable seasoning. Fix the burns below and you are in good shape."
+        return "Passable bones, embarrassing execution. Fix the burns below before a recruiter actually reads this."
     if heat >= 10:
-        return "A few small edits from being genuinely strong. Roast over."
-    return "I tried to be mean and failed. Tailor this to the job and send it."
+        return "A few weak spots stand between you and a callback. Patch them before someone notices."
+    return "I came to roast and found almost nothing to insult. Annoying. Tailor it to the job and send it."
 
 
 def roast_document(document: Any, job_description: Any = None) -> dict[str, Any]:
-    """Return a deterministic roast: heat, label, verdict, and burns with fixes."""
+    """Return a deterministic brutal roast: heat, label, verdict, and burns with fixes."""
     doc = normalize_document(document)
     jd = normalize_job_description(job_description or "")
     review = review_document(doc, jd)
@@ -361,7 +363,7 @@ def roast_document(document: Any, job_description: Any = None) -> dict[str, Any]
     return {
         "heat": heat,
         "label": label,
-        "title": f"Roast report: {label}",
+        "title": f"Brutal roast: {label}",
         "verdict": _verdict(heat),
         "burns": burns,
         "score": review["score"],
