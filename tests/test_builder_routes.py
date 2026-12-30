@@ -1,9 +1,10 @@
 """Builder HTTP route contracts: RED phase."""
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from app import create_app
+from app import ASSET_VERSION, create_app
 from resume_builder.schema import normalize_document
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,3 +192,14 @@ def test_builder_handles_resume_upload_and_post_upload_actions():
     assert "edit-import" in main_js
     assert "roast-import" in main_js
     assert "parseToDocument" in main_js
+
+
+def test_js_module_imports_are_versioned_with_asset_version():
+    static = ROOT / "static"
+    for path in static.rglob("*.js"):
+        source = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"""from\s+['"](\.\.?/[^'"]+)['"]""", source):
+            spec = match.group(1)
+            assert spec.endswith(f"?v={ASSET_VERSION}"), (
+                f"{path.relative_to(ROOT)} imports {spec} without asset version"
+            )
