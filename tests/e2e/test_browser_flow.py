@@ -58,7 +58,10 @@ def test_upload_to_builder_edit_roast_undo_bullet_and_duplicate(base_url, browse
     page.goto(f"{base_url}/")
 
     assert page.locator("#resumeText").count() == 0
+    assert page.locator("#start-screen").is_visible()
     assert page.locator("#upload-panel").is_visible()
+    assert not page.locator("#builder-workspace").is_visible()
+    assert page.locator('[data-action="dismiss-import"]').count() == 0
     page.locator("#resume-upload").set_input_files({
         "name": "ananya_resume.txt",
         "mimeType": "text/plain",
@@ -67,8 +70,14 @@ def test_upload_to_builder_edit_roast_undo_bullet_and_duplicate(base_url, browse
     page.wait_for_selector("#import-banner", state="visible", timeout=30000)
     assert page.locator('[data-action="edit-import"]').is_visible()
     assert page.locator('[data-action="roast-import"]').is_visible()
+    assert not page.locator("#builder-workspace").is_visible()
+    assert page.locator('[data-action="dismiss-import"]').count() == 0
 
     page.click('[data-action="edit-import"]')
+    assert page.locator("#builder-workspace").is_visible()
+    assert page.locator("#import-banner").is_visible()
+    assert page.locator('[data-action="edit-import"]').is_visible()
+    assert page.locator('[data-action="roast-import"]').is_visible()
     name_input = page.locator('[data-path="contact.name"]')
     assert name_input.input_value() == "Ananya Sharma"
     assert name_input.evaluate("el => el === document.activeElement")
@@ -87,6 +96,8 @@ def test_upload_to_builder_edit_roast_undo_bullet_and_duplicate(base_url, browse
     page.wait_for_selector("#roast-panel .roast-item", timeout=10000)
     assert page.locator("#roast-panel .roast-item").count() > 0
     assert "heat" in page.locator("#roast-panel").inner_text().lower()
+    assert page.locator("#import-banner").is_visible()
+    assert page.locator('[data-action="roast-import"]').is_visible()
 
     page.click('[data-action="draft-duplicate"]')
     options = page.locator("#draft-select option").all_text_contents()

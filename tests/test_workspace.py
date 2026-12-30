@@ -55,6 +55,22 @@ def test_root_is_builder_workspace_with_upload_and_no_paste():
     assert ">Parser<" not in html
 
 
+def test_landing_is_clean_and_import_actions_are_persistent():
+    client = create_app().test_client()
+    html = client.get("/").data.decode("utf-8")
+
+    assert 'id="start-screen"' in html
+    assert 'id="builder-workspace"' in html
+    assert 'id="builder-workspace" class="builder-workspace" hidden' in html
+    assert 'data-action="dismiss-import"' not in html
+    assert ">Dismiss<" not in html
+
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+    assert "dismiss-import" not in main_js
+    assert "openWorkspace" in main_js
+    assert "updateView" in main_js
+
+
 def test_builder_route_redirects_to_builder_workspace():
     client = create_app().test_client()
     res = client.get("/builder")
