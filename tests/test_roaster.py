@@ -124,6 +124,14 @@ def test_buzzword_summary_is_roasted():
     assert "buzzword_summary" in burn_rules(roast_document(doc))
 
 
+def test_roast_is_brutal_but_still_actionable():
+    result = roast_document(weak_doc())
+    assert result["title"].lower().startswith("brutal roast")
+    joined = " ".join(b["roast"] for b in result["burns"]).lower()
+    assert "carrier pigeon" in joined
+    assert all(b["fix"].strip() for b in result["burns"])
+
+
 def test_roast_is_deterministic():
     doc = weak_doc()
     assert roast_document(doc, "Python") == roast_document(doc, "Python")
@@ -168,6 +176,7 @@ def test_builder_has_roast_button_and_panel():
     html = (root / "templates" / "builder.html").read_text(encoding="utf-8")
     assert 'data-action="roast"' in html
     assert 'id="roast-panel"' in html
+    assert "merciless" in html.lower()
     main_js = (root / "static" / "builder" / "main.js").read_text(encoding="utf-8")
     assert "apiRoast" in main_js
     assert "renderRoast" in main_js
