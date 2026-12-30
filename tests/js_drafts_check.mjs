@@ -109,4 +109,21 @@ assert.equal(store.canUndo(), true)
 assert.equal(store.undo(), true)
 assert.equal(store.getDocument().contact.name, 'HistBase')
 
+// Uploading into a non-empty workspace creates a new draft and keeps the old one.
+const priorCount = store.listDrafts().length
+const priorId = store.getCurrentDraftId()
+const importedId = store.createDraftFrom(
+  { version: 1, contact: { name: 'Imported Person', email: 'imported@example.com' } },
+  '',
+)
+assert.equal(store.getCurrentDraftId(), importedId)
+assert.equal(store.getDocument().contact.name, 'Imported Person')
+assert.equal(store.listDrafts().length, priorCount + 1)
+assert.ok(store.listDrafts().some(d => d.id === priorId))
+assert.equal(store.listDrafts().find(d => d.id === importedId).name, 'Imported Person')
+
+const namedId = store.createDraftFrom({ version: 1 }, 'Uploaded File')
+assert.equal(store.listDrafts().find(d => d.id === namedId).name, 'Uploaded File')
+assert.equal(store.listDrafts().find(d => d.id === importedId).name, 'Imported Person')
+
 console.log('JS drafts/undo check passed')

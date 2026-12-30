@@ -22,7 +22,7 @@ def minimal_doc():
 def test_builder_page_and_asset_routes():
     app = create_app()
     client = app.test_client()
-    res = client.get("/builder")
+    res = client.get("/")
     assert res.status_code == 200
     assert b"builder/main.js" in res.data
     css = client.get("/static/builder.css")
@@ -32,7 +32,7 @@ def test_builder_page_and_asset_routes():
 def test_builder_links_its_stylesheet():
     app = create_app()
     client = app.test_client()
-    html = client.get("/builder").data.decode("utf-8")
+    html = client.get("/").data.decode("utf-8")
     assert "/static/builder.css" in html
 
 
@@ -72,29 +72,35 @@ def test_taxonomy_route_is_light():
     assert "Python" in data["categories"]["Languages"]
 
 
-def test_parse_legacy_error_shape_unchanged():
+def test_parse_error_shape_is_a_string_for_missing_file():
     app = create_app()
     client = app.test_client()
     res = client.post("/api/parse", json={"text": "  "})
     assert res.status_code == 400
     assert isinstance(res.get_json()["error"], str)
+    assert "file" in res.get_json()["error"].lower()
 
 
-def test_index_has_build_from_scratch_cta_and_builder_handoff_button():
+def test_index_is_builder_workspace_with_upload_onboarding():
     app = create_app()
     client = app.test_client()
     html = client.get("/").data.decode("utf-8")
 
-    assert 'href="/builder"' in html
-    assert "Build from scratch" in html
-    assert 'id="openInBuilder"' in html
-    assert "Open in Builder" in html
+    assert 'href="/"' in html
+    assert "Build from scratch" not in html
+    assert 'id="openInBuilder"' not in html
+    assert "Open in Builder" not in html
+    assert "Start from scratch" in html
+    assert "Load sample" in html
+    assert "Upload resume" in html
+    assert 'id="resume-upload"' in html
+    assert 'id="upload-panel"' in html
 
 
 def test_builder_has_undo_redo_and_named_draft_controls():
     app = create_app()
     client = app.test_client()
-    html = client.get("/builder").data.decode("utf-8")
+    html = client.get("/").data.decode("utf-8")
 
     assert 'id="draft-select"' in html
     assert 'data-action="undo"' in html
@@ -113,7 +119,7 @@ def test_builder_has_undo_redo_and_named_draft_controls():
 def test_builder_has_template_select_and_page_fit_warning():
     app = create_app()
     client = app.test_client()
-    html = client.get("/builder").data.decode("utf-8")
+    html = client.get("/").data.decode("utf-8")
     assert 'id="template-select"' in html
     assert 'id="page-fit-warning"' in html
 
@@ -176,12 +182,12 @@ def test_ci_workflow_pinned_requirements_and_badge():
     assert "actions/workflows/ci.yml/badge.svg" in readme
 
 
-def test_parser_and_builder_share_handoff_key_and_storage_flow():
-    app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
+def test_builder_handles_resume_upload_and_post_upload_actions():
     main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
 
-    assert "resume-builder:handoff-v1" in app_js
-    assert "resume-builder:handoff-v1" in main_js
-    assert "sessionStorage.setItem" in app_js
-    assert "sessionStorage.getItem" in main_js
-    assert "sessionStorage.removeItem" in main_js
+    assert "/api/parse" in main_js
+    assert "fetchWithRetry" in main_js
+    assert "createDraftFrom" in main_js
+    assert "edit-import" in main_js
+    assert "roast-import" in main_js
+    assert "parseToDocument" in main_js

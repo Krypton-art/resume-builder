@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_security_headers_on_html_and_api():
     app = create_app()
     client = app.test_client()
-    for path in ("/", "/builder", "/privacy", "/api/health", "/api/metrics"):
+    for path in ("/", "/privacy", "/api/health", "/api/metrics"):
         res = client.get(path)
         assert res.status_code == 200
         assert res.headers["X-Content-Type-Options"] == "nosniff"
@@ -46,11 +46,11 @@ def test_cache_headers_for_html_static_and_api():
     html = client.get("/")
     assert "no-store" in html.headers["Cache-Control"]
 
-    versioned = client.get("/static/app.js?v=3")
+    versioned = client.get("/static/style.css?v=5")
     assert "immutable" in versioned.headers["Cache-Control"]
     assert "max-age=31536000" in versioned.headers["Cache-Control"]
 
-    unversioned = client.get("/static/app.js")
+    unversioned = client.get("/static/style.css")
     assert "max-age=3600" in unversioned.headers["Cache-Control"]
     assert "immutable" not in unversioned.headers["Cache-Control"]
 
@@ -144,7 +144,11 @@ def test_parse_text_and_filename_validation_caps():
     app = create_app()
     client = app.test_client()
 
-    too_long_text = client.post("/api/parse", json={"text": "a" * 200_001})
+    too_long_text = client.post(
+        "/api/parse",
+        data={"file": (io.BytesIO(b"a" * 200_001), "long.txt")},
+        content_type="multipart/form-data",
+    )
     assert too_long_text.status_code == 413
     assert isinstance(too_long_text.get_json()["error"], str)
     assert "too large" in too_long_text.get_json()["error"].lower()
@@ -162,13 +166,13 @@ def test_parse_text_and_filename_validation_caps():
 def test_pages_have_no_inline_styles_or_scripts_for_csp():
     app = create_app()
     client = app.test_client()
-    for path in ("/", "/builder"):
+    for path in ("/", "/privacy", "/terms"):
         html = client.get(path).data.decode("utf-8")
         assert 'style="' not in html
         assert "<script>" not in html
-    app_js = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    assert 'style="' not in app_js
-    assert "el.style.width" in app_js or ".style.width" in app_js
+    main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
+    assert 'style="' not in main_js
+    assert "innerHTML" not in main_js
 
 
 def test_serve_helper_uses_graceful_shutdown_server():

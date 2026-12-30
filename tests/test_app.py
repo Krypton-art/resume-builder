@@ -25,7 +25,7 @@ def test_health_index_and_metrics_endpoints():
     res_index = client.get("/")
     assert res_index.status_code == 200
     html = res_index.data.decode("utf-8")
-    assert "Resume Parser" in html
+    assert "Resume Builder" in html
     assert "/privacy" in html
     assert "/terms" in html
     assert "favicon.svg" in html
@@ -107,19 +107,25 @@ def test_custom_domain_canonical_and_footer(monkeypatch):
     assert b"privacy@parser.example.com" in res_privacy.data
 
 
-def test_parse_json_and_docx_upload():
+def test_parse_txt_and_docx_upload():
     app = create_app()
     client = app.test_client()
 
     res = client.post(
         "/api/parse",
-        json={
-            "text": (
-                "Rohan Patel\nEmail: rohan@example.com\n"
-                "SKILLS\nPython, scikit-learn, NLTK, spaCy, Pandas, SQL, Cross-Validation\n"
-                "EXPERIENCE\nData Scientist - VectorLabs (2022 - Present)\n- Trained NLP models."
+        data={
+            "file": (
+                io.BytesIO(
+                    (
+                        "Rohan Patel\nEmail: rohan@example.com\n"
+                        "SKILLS\nPython, scikit-learn, NLTK, spaCy, Pandas, SQL, Cross-Validation\n"
+                        "EXPERIENCE\nData Scientist - VectorLabs (2022 - Present)\n- Trained NLP models."
+                    ).encode("utf-8")
+                ),
+                "rohan_resume.txt",
             )
         },
+        content_type="multipart/form-data",
     )
     assert res.status_code == 200
     data = res.get_json()
@@ -146,11 +152,19 @@ def test_parse_json_and_docx_upload():
     assert file_data["classification"]["predicted_domain"] == "DevOps & Cloud"
 
 
-def test_parse_rejects_empty_and_bad_extension():
+def test_parse_rejects_missing_file_empty_file_and_bad_extension():
     app = create_app()
     client = app.test_client()
 
-    res_empty = client.post("/api/parse", json={"text": "   "})
+    res_no_file = client.post("/api/parse", json={"text": "Rohan Patel"})
+    assert res_no_file.status_code == 400
+    assert "file" in res_no_file.get_json()["error"].lower()
+
+    res_empty = client.post(
+        "/api/parse",
+        data={"file": (io.BytesIO(b""), "empty.txt")},
+        content_type="multipart/form-data",
+    )
     assert res_empty.status_code == 400
 
     res_bad = client.post(

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { parseToDocument } from '../static/builder/importers.js'
 
-// Simulate the parser -> builder handoff: payload is JSON-serialized into
-// sessionStorage on "/", then parsed back and converted on "/builder".
+// Simulate the upload -> builder conversion: the parse API payload is
+// converted into a ResumeDocument draft by the single-page builder.
 const payload = {
   parsed: {
     contact: { name: 'Jane Doe', email: 'jane@example.com', phone: '+1 555 123 4567', location: 'Austin, TX' },

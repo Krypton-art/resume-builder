@@ -1,9 +1,6 @@
 """Tests for NLTK preprocessing, spaCy NER, and structured resume parsing."""
 from __future__ import annotations
 
-import re
-from pathlib import Path
-
 from resume_parser.nlp_pipeline import parse_resume, preprocess_text
 
 SAMPLE_RESUME = """Ananya Sharma
@@ -512,23 +509,3 @@ def test_projects_handle_glyph_bullets_and_wrapped_continuations():
     assert projects[1]["name"] == "Beta Tool"
     assert projects[1]["bullets"] == ["Built beta tool."]
 
-
-def test_builtin_sample_resumes_in_app_js_still_parse():
-    source = (Path(__file__).resolve().parents[1] / "static" / "app.js").read_text(encoding="utf-8")
-    samples_block = source.split("const SAMPLES = {", 1)[1].split("};", 1)[0]
-    samples = re.findall(r"`([^`]+)`", samples_block)
-    assert len(samples) == 3
-
-    expected = [
-        ("Ananya Sharma", "Bengaluru, India", "github.com/ananyasharma", "Indian Institute of Technology Delhi"),
-        ("Ethan Miller", "Seattle, WA", "github.com/ethanmiller", "University of Washington"),
-        ("Neha Kapoor", "Austin, TX", None, "Georgia Institute of Technology"),
-    ]
-    for text, (name, location, github, institution) in zip(samples, expected):
-        parsed = parse_resume(text)
-        contact = parsed["contact"]
-        assert contact["name"] == name
-        assert contact["location"] == location
-        assert contact["github"] == github
-        assert len(parsed["education"]) == 1
-        assert parsed["education"][0]["institution"] == institution
