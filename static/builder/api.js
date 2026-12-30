@@ -1,4 +1,4 @@
-import { fetchWithRetry } from '../http.js'
+import { fetchWithRetry } from '../http.js?v=6'
 
 const RETRY = { retries: 2, baseDelay: 300 }
 const EXPORT_RETRY = { retries: 1, baseDelay: 300 }

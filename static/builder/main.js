@@ -1,17 +1,17 @@
-import { fetchWithRetry } from '../http.js'
-import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js'
-import { renderEditor } from './editors.js'
-import { parseToDocument } from './importers.js'
-import { renderDocument } from './render.js'
-import { preserveScroll, windowScrollTarget } from './scroll.js'
-import { normalizeDocument } from './schema.js'
-import { draftNameFromImport, validateUploadFile } from './upload.js'
+import { fetchWithRetry } from '../http.js?v=6'
+import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js?v=6'
+import { renderEditor } from './editors.js?v=6'
+import { parseToDocument } from './importers.js?v=6'
+import { renderDocument } from './render.js?v=6'
+import { preserveScroll, windowScrollTarget } from './scroll.js?v=6'
+import { normalizeDocument } from './schema.js?v=6'
+import { draftNameFromImport, validateUploadFile } from './upload.js?v=6'
 import {
   INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, createDraftFrom, deleteAllDrafts, deleteDraft,
   duplicateDraft, exportAllDrafts, getCurrentDraftId,
   getDocument, getRevision, importAllDrafts, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
   save, subscribe, switchDraft, undo, update,
-} from './store.js'
+} from './store.js?v=6'
 
 const TEMPLATE_KEY = 'resume-builder-template-v1'
 
