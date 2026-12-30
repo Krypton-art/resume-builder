@@ -29,6 +29,112 @@
   font-family: inherit;
 }
 
+.start-screen[hidden],
+.builder-workspace[hidden] {
+  display: none;
+}
+
+.start-screen {
+  max-width: 700px;
+  margin: 28px auto 48px;
+}
+
+.start-card {
+  padding: 38px 38px 34px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  text-align: center;
+}
+
+.start-eyebrow {
+  margin: 0 0 10px;
+  color: var(--teal-ink);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.start-card h1 {
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.start-lead {
+  max-width: 500px;
+  margin: 12px auto 0;
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+
+.start-screen .upload-panel {
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.start-screen .upload-dropzone {
+  padding: 38px 18px;
+}
+
+.upload-divider {
+  margin: 14px 0 10px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.start-screen .upload-panel-actions {
+  justify-content: center;
+  margin-top: 0;
+}
+
+.continue-btn {
+  margin-top: 16px;
+}
+
+.builder-shell .continue-btn[hidden] {
+  display: none;
+}
+
+.builder-shell:not(.workspace-open) .notice {
+  max-width: 700px;
+  margin: 0 auto 14px;
+}
+
+.builder-shell:not(.workspace-open) .import-banner {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 700px;
+  margin: 36px auto;
+  padding: 28px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-panel);
+}
+
+.builder-shell:not(.workspace-open) .import-banner-copy strong {
+  font-size: 1.15rem;
+}
+
+.builder-shell:not(.workspace-open) .import-banner-copy span {
+  font-size: 0.9rem;
+}
+
+.builder-shell:not(.workspace-open) .import-banner-actions {
+  width: 100%;
+}
+
 .workspace-head {
   display: flex;
   justify-content: space-between;
@@ -40,9 +146,10 @@
   border-bottom: 1px solid var(--line);
 }
 
-.workspace-title h1 {
+.workspace-title h1,
+.workspace-title h2 {
   margin: 4px 0 6px;
-  font-size: 1.7rem;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -323,13 +430,19 @@
 }
 
 .builder-shell .upload-error {
-  margin: 0 0 14px;
+  max-width: 700px;
+  margin: 0 auto 14px;
   padding: 10px 14px;
   border: 1px solid #f3c6c6;
   border-radius: 8px;
   background: var(--red-soft);
   color: var(--red);
   font-size: 0.82rem;
+}
+
+.builder-shell.workspace-open .upload-error {
+  max-width: none;
+  margin: 0 0 14px;
 }
 
 .builder-shell .upload-error[hidden] {
@@ -1006,6 +1119,7 @@
 @media print {
   .site-header,
   .site-footer,
+  .start-screen,
   .workspace-head,
   .toolbar,
   .upload-panel,
@@ -1066,6 +1180,23 @@
 }
 
 @media (max-width: 640px) {
+  .start-screen {
+    margin: 16px auto 28px;
+  }
+
+  .start-card {
+    padding: 26px 18px 22px;
+  }
+
+  .start-card h1 {
+    font-size: 1.75rem;
+  }
+
+  .builder-shell:not(.workspace-open) .import-banner {
+    margin: 18px auto;
+    padding: 20px 18px;
+  }
+
   .workspace-head {
     align-items: flex-start;
     flex-direction: column;

@@ -60,6 +60,7 @@ def test_upload_to_builder_edit_roast_undo_bullet_and_duplicate(base_url, browse
     assert page.locator("#resumeText").count() == 0
     assert page.locator("#start-screen").is_visible()
     assert page.locator("#upload-panel").is_visible()
+    assert not page.locator("#continue-draft").is_visible()
     assert not page.locator("#builder-workspace").is_visible()
     assert page.locator('[data-action="dismiss-import"]').count() == 0
     page.locator("#resume-upload").set_input_files({

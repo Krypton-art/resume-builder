@@ -1,4 +1,4 @@
-import { editorUrlValue, normalizeDocument, normalizeEditorDocument } from './schema.js?v=6'
+import { editorUrlValue, normalizeDocument, normalizeEditorDocument } from './schema.js?v=9'
 
 const KEY = 'resume-builder-document-v1'
 const INDEX_KEY = 'resume-builder-drafts-index-v1'

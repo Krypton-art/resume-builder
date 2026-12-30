@@ -1,17 +1,17 @@
-import { fetchWithRetry } from '../http.js?v=6'
-import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js?v=6'
-import { renderEditor } from './editors.js?v=6'
-import { parseToDocument } from './importers.js?v=6'
-import { renderDocument } from './render.js?v=6'
-import { preserveScroll, windowScrollTarget } from './scroll.js?v=6'
-import { normalizeDocument } from './schema.js?v=6'
-import { draftNameFromImport, validateUploadFile } from './upload.js?v=6'
+import { fetchWithRetry } from '../http.js?v=9'
+import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js?v=9'
+import { renderEditor } from './editors.js?v=9'
+import { parseToDocument } from './importers.js?v=9'
+import { renderDocument } from './render.js?v=9'
+import { preserveScroll, windowScrollTarget } from './scroll.js?v=9'
+import { normalizeDocument } from './schema.js?v=9'
+import { draftNameFromImport, validateUploadFile } from './upload.js?v=9'
 import {
   INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, createDraftFrom, deleteAllDrafts, deleteDraft,
   duplicateDraft, exportAllDrafts, getCurrentDraftId,
   getDocument, getRevision, importAllDrafts, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
   save, subscribe, switchDraft, undo, update,
-} from './store.js?v=6'
+} from './store.js?v=9'
 
 const TEMPLATE_KEY = 'resume-builder-template-v1'
 
@@ -37,6 +37,11 @@ const uploadRetry = document.getElementById('upload-retry')
 const importBanner = document.getElementById('import-banner')
 const importTitle = document.getElementById('import-title')
 const importSummary = document.getElementById('import-summary')
+const builderShell = document.getElementById('builder-shell')
+const startScreen = document.getElementById('start-screen')
+const workspace = document.getElementById('builder-workspace')
+const continueDraftBtn = document.getElementById('continue-draft')
+const continueDraftName = document.getElementById('continue-draft-name')
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -53,7 +58,7 @@ let roasting = false
 let roastRequest = 0
 let uploading = false
 let lastUploadFile = null
-let scratchMode = false
+let workspaceOpen = false
 
 function showWarning(message) {
   warning.textContent = message
@@ -397,7 +402,6 @@ reviewPanel.addEventListener('click', event => {
 })
 subscribe((doc, meta) => {
   refreshDraftControls()
-  if (meta.type === 'replace') scratchMode = false
   updateUploadPanel(doc)
   if (meta.type === 'replace' || meta.type === 'structural') {
     withStableScroll(() => {
@@ -414,6 +418,7 @@ document.querySelector('[data-action="new"]').addEventListener('click', () => {
   if (!confirm('Replace the current draft with a blank resume?')) return
   jdInput.value = ''
   importBanner.hidden = true
+  openWorkspace()
   replaceDocument({ version: 1 }, { resetRevision: true })
 })
 document.querySelector('[data-action="undo"]').addEventListener('click', () => undo())
@@ -507,9 +512,9 @@ const SAMPLE_DOC = {
 function loadSample() {
   if (hasDraftContent(getDocument()) && !confirm('Replace the current draft with the sample resume?')) return
   jdInput.value = ''
-  scratchMode = false
   clearUploadError()
   importBanner.hidden = true
+  openWorkspace()
   replaceDocument(structuredClone(SAMPLE_DOC), { resetRevision: true })
 }
 for (const button of document.querySelectorAll('[data-action="sample"]')) {
@@ -517,8 +522,17 @@ for (const button of document.querySelectorAll('[data-action="sample"]')) {
 }
 
 document.querySelector('[data-action="start-scratch"]')?.addEventListener('click', () => {
-  scratchMode = true
-  updateUploadPanel()
+  importBanner.hidden = true
+  clearUploadError()
+  if (hasDraftContent(getDocument())) createDraft('Untitled resume')
+  openWorkspace()
+  focusEditor()
+})
+
+document.querySelector('[data-action="continue-draft"]')?.addEventListener('click', () => {
+  clearUploadError()
+  importBanner.hidden = true
+  openWorkspace()
   focusEditor()
 })
 
@@ -595,6 +609,7 @@ function showImportBanner(name, doc, { createdNewDraft = false } = {}) {
   if (createdNewDraft) parts.push('saved as a new draft')
   importSummary.textContent = `${parts.join(', ')}.`
   importBanner.hidden = false
+  updateView()
 }
 
 function focusEditor() {
@@ -620,9 +635,27 @@ function clearUploadError() {
   if (uploadRetry) uploadRetry.hidden = true
 }
 
-function updateUploadPanel(doc = getDocument()) {
-  if (!uploadPanel) return
-  uploadPanel.hidden = scratchMode || hasDraftContent(doc)
+function openWorkspace() {
+  workspaceOpen = true
+  updateView()
+}
+
+function updateView() {
+  const bannerVisible = Boolean(importBanner && !importBanner.hidden)
+  if (startScreen) startScreen.hidden = workspaceOpen || bannerVisible
+  if (workspace) workspace.hidden = !workspaceOpen
+  builderShell?.classList.toggle('workspace-open', workspaceOpen)
+  if (continueDraftBtn) {
+    const hasContent = hasDraftContent(getDocument())
+    continueDraftBtn.hidden = workspaceOpen || bannerVisible || !hasContent
+    if (continueDraftName) {
+      continueDraftName.textContent = currentDraft()?.name || 'current draft'
+    }
+  }
+}
+
+function updateUploadPanel() {
+  updateView()
 }
 
 function importParsedPayload(payload, { filename = '' } = {}) {
@@ -639,7 +672,6 @@ function importParsedPayload(payload, { filename = '' } = {}) {
     }
   }
   jdInput.value = ''
-  scratchMode = false
   clearUploadError()
   showImportChecks(getDocument())
   showImportBanner(name, getDocument(), { createdNewDraft })
@@ -705,13 +737,12 @@ if (importBanner) {
     const action = event.target.closest?.('[data-action]')?.dataset.action
     if (action === 'edit-import') {
       event.preventDefault()
+      openWorkspace()
       focusEditor()
     } else if (action === 'roast-import') {
       event.preventDefault()
+      openWorkspace()
       runRoastFromImport()
-    } else if (action === 'dismiss-import') {
-      event.preventDefault()
-      importBanner.hidden = true
     }
   })
 }
@@ -809,7 +840,7 @@ clearReviewState()
 renderEditor(getDocument(), editor)
 paint(getDocument())
 refreshDraftControls()
-updateUploadPanel()
+updateView()
 if (loaded.loaded) {
   runReview()
 } else {

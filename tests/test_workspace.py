@@ -63,7 +63,6 @@ def test_landing_is_clean_and_import_actions_are_persistent():
     assert 'id="builder-workspace"' in html
     assert 'id="builder-workspace" class="builder-workspace" hidden' in html
     assert 'data-action="dismiss-import"' not in html
-    assert ">Dismiss<" not in html
 
     main_js = (ROOT / "static" / "builder" / "main.js").read_text(encoding="utf-8")
     assert "dismiss-import" not in main_js

@@ -1,4 +1,4 @@
-import { normalizeDocument } from './schema.js?v=6'
+import { normalizeDocument } from './schema.js?v=9'
 
 export function parseToDocument(payload) {
   const parsed = payload?.parsed || {}
