@@ -31,6 +31,12 @@ jobs:
           node tests/js_handoff_check.mjs
           node tests/js_importer_check.mjs
           node tests/js_drafts_check.mjs
+          node tests/js_http_check.mjs
+          node tests/js_api_check.mjs
+          node tests/js_scroll_check.mjs
+          node tests/js_contrast_check.mjs
+      - name: Run load test smoke
+        run: python scripts/load_test.py --endpoint health --requests 20 --concurrency 4
   e2e:
     runs-on: ubuntu-latest
     steps:

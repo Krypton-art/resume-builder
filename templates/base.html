@@ -8,10 +8,12 @@
   {% if custom_domain %}
   <link rel="canonical" href="https://{{ custom_domain }}{{ request.path }}">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ asset_version }}">
+  <script type="module" src="{{ url_for('static', filename='error-boundary.js') }}?v={{ asset_version }}"></script>
   {% block head %}{% endblock %}
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
   <header class="site-header">
     <div class="container header-inner">
       <a href="{{ url_for('index') }}" class="brand">
@@ -19,15 +21,20 @@
         <span>Resume Parser</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a href="{{ url_for('index') }}">Parser</a>
-        <a href="{{ url_for('builder') }}">Builder</a>
-        <a href="{{ url_for('privacy') }}">Privacy Policy</a>
-        <a href="{{ url_for('terms') }}">Terms and Conditions</a>
+        <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>Parser</a>
+        <a href="{{ url_for('builder') }}"{% if request.endpoint == 'builder' %} aria-current="page"{% endif %}>Builder</a>
+        <a href="{{ url_for('privacy') }}"{% if request.endpoint == 'privacy' %} aria-current="page"{% endif %}>Privacy Policy</a>
+        <a href="{{ url_for('terms') }}"{% if request.endpoint == 'terms' %} aria-current="page"{% endif %}>Terms and Conditions</a>
       </nav>
     </div>
   </header>
 
-  <main class="container main-content">
+  <div id="app-error" class="app-error notice" role="alert" hidden>
+    <span class="app-error-text">Something went wrong. Your local drafts are still saved in this browser.</span>
+    <button type="button" class="btn btn-inline" data-action="dismiss-error">Dismiss</button>
+  </div>
+
+  <main id="main-content" class="container main-content" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 

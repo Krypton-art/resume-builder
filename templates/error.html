@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="panel error-page">
+  <h1>{{ title }}</h1>
+  <p class="error-page-message">{{ message }}</p>
+  <p><a class="btn-secondary" href="{{ url_for('index') }}">Back to Parser</a></p>
+</section>
+{% endblock %}

@@ -1,3 +1,5 @@
+import { fetchWithRetry } from './http.js'
+
 const SAMPLES = {
   ds: `Ananya Sharma
 Senior Data Scientist | Bengaluru, India
@@ -61,6 +63,8 @@ M.S. in Information Security, Georgia Institute of Technology (2021) | GPA: 3.81
 };
 
 const HANDOFF_KEY = "resume-builder:handoff-v1";
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt"];
 
 const form = document.getElementById("parseForm");
 const fileInput = document.getElementById("fileInput");
@@ -68,28 +72,82 @@ const dropzone = document.getElementById("dropzone");
 const fileLabel = document.getElementById("fileLabel");
 const resumeText = document.getElementById("resumeText");
 const submitBtn = document.getElementById("submitBtn");
+const errorBox = document.getElementById("errorBox");
 const errorMsg = document.getElementById("errorMsg");
+const retryBtn = document.getElementById("retryBtn");
 const emptyState = document.getElementById("emptyState");
 const resultsContent = document.getElementById("resultsContent");
 const openInBuilder = document.getElementById("openInBuilder");
 
 let lastPayload = null;
+let submitting = false;
+
+function errorMessage(payload, fallback) {
+  if (!payload) return fallback;
+  if (typeof payload.error === "string") return payload.error;
+  if (payload.error && typeof payload.error.message === "string") return payload.error.message;
+  return fallback;
+}
+
+function showError(message, { retryable = false } = {}) {
+  if (!errorBox || !errorMsg) return;
+  errorMsg.textContent = message;
+  errorBox.hidden = false;
+  if (retryBtn) retryBtn.hidden = !retryable;
+}
+
+function clearError() {
+  if (errorBox) errorBox.hidden = true;
+  if (errorMsg) errorMsg.textContent = "";
+  if (retryBtn) retryBtn.hidden = true;
+}
 
 openInBuilder.addEventListener("click", () => {
   if (!lastPayload) return;
   try {
     sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(lastPayload));
   } catch {
-    errorMsg.textContent = "Could not hand off to the Builder in this browser. Use Import parsed resume there instead.";
-    errorMsg.hidden = false;
+    showError("Could not hand off to the Builder in this browser. Use Import parsed resume there instead.");
     return;
   }
   window.location.href = "/builder";
 });
 
+function describeFile(file) {
+  if (!file) return "";
+  return `Selected: ${file.name}`;
+}
+
+function validateInput() {
+  if (fileInput.files.length > 0) {
+    const file = fileInput.files[0];
+    const lower = file.name.toLowerCase();
+    if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
+      return { ok: false, message: "Unsupported file type. Choose a PDF, DOCX, or TXT file." };
+    }
+    if (file.size === 0) {
+      return { ok: false, message: "That file is empty. Choose another file or paste resume text." };
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return { ok: false, message: "That file is larger than 10 MB. Choose a smaller file." };
+    }
+    return { ok: true };
+  }
+  if (!resumeText.value.trim()) {
+    return { ok: false, message: "Provide a PDF/DOCX/TXT file or non-empty resume text." };
+  }
+  return { ok: true };
+}
+
 fileInput.addEventListener("change", () => {
   if (fileInput.files.length > 0) {
-    fileLabel.textContent = `Selected: ${fileInput.files[0].name}`;
+    fileLabel.textContent = describeFile(fileInput.files[0]);
+    const check = validateInput();
+    if (!check.ok) showError(check.message);
+    else clearError();
+  } else {
+    fileLabel.textContent = "Select a PDF, DOCX, or TXT file, or drop it here";
+    clearError();
   }
 });
 
@@ -105,7 +163,10 @@ dropzone.addEventListener("drop", (e) => {
   dropzone.classList.remove("dragover");
   if (e.dataTransfer.files.length > 0) {
     fileInput.files = e.dataTransfer.files;
-    fileLabel.textContent = `Selected: ${e.dataTransfer.files[0].name}`;
+    fileLabel.textContent = describeFile(e.dataTransfer.files[0]);
+    const check = validateInput();
+    if (!check.ok) showError(check.message);
+    else clearError();
   }
 });
 
@@ -114,7 +175,7 @@ document.querySelectorAll("[data-sample]").forEach((btn) => {
     fileInput.value = "";
     fileLabel.textContent = "Select a PDF, DOCX, or TXT file, or drop it here";
     resumeText.value = SAMPLES[btn.dataset.sample] || "";
-    errorMsg.hidden = true;
+    clearError();
     lastPayload = null;
     openInBuilder.hidden = true;
   });
@@ -127,6 +188,28 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;");
 }
 
+function renderProbBars(probabilities) {
+  const container = document.getElementById("probBars");
+  container.replaceChildren();
+  for (const p of probabilities || []) {
+    const pct = (p.confidence * 100).toFixed(1);
+    const row = document.createElement("div");
+    row.className = "prob-row";
+    const label = document.createElement("span");
+    label.textContent = p.domain;
+    const track = document.createElement("div");
+    track.className = "bar-track";
+    const fill = document.createElement("div");
+    fill.className = "bar-fill";
+    fill.style.width = `${pct}%`;
+    track.append(fill);
+    const value = document.createElement("span");
+    value.textContent = `${pct}%`;
+    row.append(label, track, value);
+    container.append(row);
+  }
+}
+
 function renderResults(data) {
   const { classification, parsed } = data;
   emptyState.hidden = true;
@@ -135,17 +218,7 @@ function renderResults(data) {
   document.getElementById("predictedDomain").textContent = classification.predicted_domain;
   document.getElementById("predictedConfidence").textContent = `${(classification.confidence * 100).toFixed(1)}%`;
 
-  document.getElementById("probBars").innerHTML = classification.probabilities
-    .map((p) => {
-      const pct = (p.confidence * 100).toFixed(1);
-      return `
-        <div class="prob-row">
-          <span>${escapeHtml(p.domain)}</span>
-          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-          <span>${pct}%</span>
-        </div>`;
-    })
-    .join("");
+  renderProbBars(classification.probabilities);
 
   const contactEntries = Object.entries(parsed.contact || {}).filter(([, v]) => Boolean(v));
   document.getElementById("contactGrid").innerHTML = contactEntries.length
@@ -208,39 +281,73 @@ function renderResults(data) {
     .join("");
 }
 
-form.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  errorMsg.hidden = true;
+function setLoading(isLoading) {
+  submitBtn.disabled = isLoading;
+  submitBtn.textContent = isLoading ? "Parsing..." : "Parse Resume";
+  form.setAttribute("aria-busy", isLoading ? "true" : "false");
+}
+
+async function submitForm() {
+  if (submitting) return;
+  const check = validateInput();
+  if (!check.ok) {
+    showError(check.message);
+    return;
+  }
+  clearError();
   lastPayload = null;
   openInBuilder.hidden = true;
-  submitBtn.disabled = true;
-  submitBtn.textContent = "Parsing...";
+  submitting = true;
+  setLoading(true);
 
   try {
     let response;
     if (fileInput.files.length > 0) {
       const fd = new FormData();
       fd.append("file", fileInput.files[0]);
-      response = await fetch("/api/parse", { method: "POST", body: fd });
+      response = await fetchWithRetry("/api/parse", { method: "POST", body: fd }, { retries: 1 });
     } else {
-      response = await fetch("/api/parse", {
+      response = await fetchWithRetry("/api/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: resumeText.value }),
-      });
+      }, { retries: 1 });
     }
-    const payload = await response.json();
+    const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(payload.error || "Parsing failed.");
+      throw new Error(errorMessage(payload, "Parsing failed."));
     }
     renderResults(payload);
     lastPayload = payload;
     openInBuilder.hidden = false;
   } catch (err) {
-    errorMsg.textContent = err.message;
-    errorMsg.hidden = false;
+    const retryable = err?.retryable !== false && !/provide a|unsupported|too large|empty/i.test(err?.message || "");
+    showError(err?.message || "Parsing failed.", { retryable });
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Parse Resume";
+    submitting = false;
+    setLoading(false);
   }
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitForm();
+});
+
+if (retryBtn) {
+  retryBtn.addEventListener("click", () => {
+    clearError();
+    submitForm();
+  });
+}
+
+resumeText.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    form.requestSubmit();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && errorBox && !errorBox.hidden) clearError();
 });

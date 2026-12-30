@@ -1,38 +1,46 @@
+import { fetchWithRetry } from '../http.js'
+
+const RETRY = { retries: 2, baseDelay: 300 }
+const EXPORT_RETRY = { retries: 1, baseDelay: 300 }
+
 let controller = null
 let lastKey = null
+let sequence = 0
+
+export function resetReviewDedupe() {
+  lastKey = null
+}
 
 export async function review(document, jd, revision) {
   const key = JSON.stringify({ document, jd })
   if (key === lastKey) return null
   if (controller) controller.abort()
   controller = new AbortController()
+  const current = controller
+  const mySequence = ++sequence
   try {
-    const res = await fetch('/api/review', {
+    const res = await fetchWithRetry('/api/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ document, jobDescription: jd, revision }),
-      signal: controller.signal,
-    })
+      signal: current.signal,
+    }, RETRY)
     const data = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(data.error?.message || `Review failed (${res.status})`)
+    if (mySequence !== sequence) return null
     lastKey = key
     return data
   } catch (err) {
-    lastKey = null
-    if (err.name === 'AbortError') return null
+    if (err?.name === 'AbortError') return null
+    if (mySequence === sequence) lastKey = null
     throw err
   }
 }
 
 export async function exportDocx(document, template = 'classic') {
-  const res = await fetch('/api/export/docx', {
+  const res = await fetchWithRetry('/api/export/docx', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ document, template }),
-  })
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    throw new Error(data.error?.message || `Export failed (${res.status})`)
-  }
+  }, EXPORT_RETRY)
   return res.blob()
 }

@@ -54,7 +54,10 @@
         <a class="btn-secondary" href="/builder">Build from scratch</a>
         <button type="submit" class="btn-primary" id="submitBtn">Parse Resume</button>
       </div>
-      <p class="error-msg" id="errorMsg" hidden></p>
+      <div class="error-box" id="errorBox" hidden>
+        <p class="error-msg" id="errorMsg" role="alert"></p>
+        <button type="button" class="btn-secondary" id="retryBtn" hidden>Try again</button>
+      </div>
     </form>
   </section>
 
@@ -115,5 +118,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='app.js') }}?v={{ asset_version }}"></script>
 {% endblock %}

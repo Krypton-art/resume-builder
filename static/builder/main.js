@@ -1,7 +1,8 @@
-import { review as apiReview, exportDocx } from './api.js'
+import { resetReviewDedupe, review as apiReview, exportDocx } from './api.js'
 import { renderEditor } from './editors.js'
 import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
+import { preserveScroll, windowScrollTarget } from './scroll.js'
 import { normalizeDocument } from './schema.js'
 import {
   INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteAllDrafts, deleteDraft,
@@ -62,6 +63,22 @@ function currentDraft() {
 function clearReviewState() {
   highlight = new Set()
   reviewPanel.replaceChildren(el('p', 'Checks run automatically as you edit.', 'review-empty'))
+}
+
+function showReviewError(message) {
+  reviewPanel.replaceChildren()
+  const box = el('div', null, 'review-error')
+  box.setAttribute('role', 'alert')
+  box.append(el('span', `Review unavailable: ${message}`))
+  const retry = el('button', 'Retry review', 'btn btn-inline')
+  retry.type = 'button'
+  retry.dataset.action = 'retry-review'
+  box.append(retry)
+  reviewPanel.append(box)
+}
+
+function withStableScroll(fn) {
+  return preserveScroll([editor, preview.parentElement, windowScrollTarget()], fn)
 }
 
 function metric(label, value, variant) {
@@ -179,18 +196,22 @@ function scheduleSave() {
 }
 
 async function runReview() {
-  const result = await apiReview(getDocument(), jdInput.value, getRevision())
-  if (!result) return
-  if (result.revision !== undefined && result.revision !== getRevision()) return
-  highlight = new Set(result.issues.map(issue => issue.path))
-  renderReview(result)
-  queuePaint(getDocument())
+  try {
+    const result = await apiReview(getDocument(), jdInput.value, getRevision())
+    if (!result) return
+    if (result.revision !== undefined && result.revision !== getRevision()) return
+    highlight = new Set(result.issues.map(issue => issue.path))
+    renderReview(result)
+    queuePaint(getDocument())
+  } catch (err) {
+    showReviewError(err?.message || 'Could not run checks.')
+  }
 }
 
 function scheduleReview() {
   clearTimeout(reviewTimer)
   reviewTimer = setTimeout(() => {
-    runReview().catch(err => showWarning(err.message))
+    runReview()
   }, 300)
 }
 
@@ -260,6 +281,11 @@ editor.addEventListener('click', event => {
 
 jdInput.addEventListener('input', scheduleReview)
 reviewPanel.addEventListener('click', event => {
+  if (event.target.dataset?.action === 'retry-review') {
+    resetReviewDedupe()
+    runReview()
+    return
+  }
   const skill = event.target.dataset?.skill
   if (!skill) return
   const next = structuredClone(getDocument())
@@ -276,9 +302,11 @@ reviewPanel.addEventListener('click', event => {
 subscribe((doc, meta) => {
   refreshDraftControls()
   if (meta.type === 'replace' || meta.type === 'structural') {
-    renderEditor(doc, editor)
-    clearReviewState()
-    paint(doc)
+    withStableScroll(() => {
+      renderEditor(doc, editor)
+      clearReviewState()
+      paint(doc)
+    })
     scheduleReview()
     scheduleSave()
   }
@@ -388,7 +416,14 @@ templateSelect.addEventListener('change', () => {
   paint(getDocument())
 })
 document.querySelector('[data-action="print"]').addEventListener('click', () => window.print())
-document.querySelector('[data-action="docx"]').addEventListener('click', async () => {
+const docxButton = document.querySelector('[data-action="docx"]')
+let exporting = false
+docxButton.addEventListener('click', async () => {
+  if (exporting) return
+  exporting = true
+  const originalLabel = docxButton.textContent
+  docxButton.disabled = true
+  docxButton.textContent = 'Preparing DOCX...'
   try {
     const blob = await exportDocx(getDocument(), getTemplate())
     const a = document.createElement('a')
@@ -397,7 +432,11 @@ document.querySelector('[data-action="docx"]').addEventListener('click', async (
     a.click()
     URL.revokeObjectURL(a.href)
   } catch (err) {
-    showWarning(err.message)
+    showWarning(`DOCX export failed: ${err.message}`)
+  } finally {
+    exporting = false
+    docxButton.disabled = false
+    docxButton.textContent = originalLabel
   }
 })
 document.querySelector('[data-action="download"]').addEventListener('click', () => {
@@ -493,9 +532,11 @@ document.querySelector('[data-action="reload-tab"]').addEventListener('click', (
   const result = load()
   if (!result.ok) showWarning(result.message)
   jdInput.value = ''
-  clearReviewState()
-  renderEditor(getDocument(), editor)
-  paint(getDocument())
+  withStableScroll(() => {
+    clearReviewState()
+    renderEditor(getDocument(), editor)
+    paint(getDocument())
+  })
   refreshDraftControls()
   tabWarning.hidden = true
   scheduleReview()
@@ -511,9 +552,11 @@ window.addEventListener('storage', event => {
   }
   const result = load()
   if (!result.ok) showWarning(result.message)
-  renderEditor(getDocument(), editor)
-  clearReviewState()
-  paint(getDocument())
+  withStableScroll(() => {
+    renderEditor(getDocument(), editor)
+    clearReviewState()
+    paint(getDocument())
+  })
   refreshDraftControls()
   tabWarning.hidden = true
   scheduleReview()
@@ -526,7 +569,7 @@ renderEditor(getDocument(), editor)
 paint(getDocument())
 refreshDraftControls()
 if (loaded.loaded) {
-  runReview().catch(() => {})
+  runReview()
 } else {
   scheduleReview()
 }
