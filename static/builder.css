@@ -486,6 +486,89 @@
   box-shadow: 0 0 0 3px rgba(29, 95, 216, 0.14);
 }
 
+.roast-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 10px;
+}
+
+.roast-hint {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.roast-panel {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid #f0dcb8;
+  border-radius: 10px;
+  background: #fffaf2;
+  color: var(--ink);
+}
+
+.roast-panel[hidden] {
+  display: none;
+}
+
+.roast-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roast-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.roast-badge {
+  padding: 2px 7px;
+  border: 1px solid #f0dcb8;
+  border-radius: 6px;
+  background: var(--amber-soft);
+  color: var(--amber-ink);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.roast-verdict {
+  margin: 6px 0 8px;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.roast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  margin: 0;
+  padding-left: 1.15rem;
+  overflow-y: auto;
+}
+
+.roast-line {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.roast-fix {
+  margin: 2px 0 0;
+  color: var(--teal-ink);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
 .review-metrics {
   display: flex;
   align-items: center;

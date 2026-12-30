@@ -28,9 +28,10 @@ Builder editor with local draft storage and deterministic review:
   - `GET /terms`: Terms and Conditions page
   - `POST /api/parse`: Multipart file (`file`) or JSON (`{"text": "..."}`) endpoint
   - `GET /api/metrics` and `GET /api/health`
-- **Resume Builder** (`GET /builder`): Browser-only editor with named local drafts, undo/redo, JSON backup/restore, import from the parser (file upload or one-click "Open in Builder" handoff from parser results, plus a "Build from scratch" link on `/`), deterministic review with job-description keyword/phrase matching and quantified-bullet checks, print/PDF output, and DOCX export.
+- **Resume Builder** (`GET /builder`): Browser-only editor with named local drafts, undo/redo, JSON backup/restore, import from the parser (file upload or one-click "Open in Builder" handoff from parser results, plus a "Build from scratch" link on `/`), deterministic review with job-description keyword/phrase matching and quantified-bullet checks, a **Roast my resume** button that turns those findings into playful burns with concrete fixes, print/PDF output, and DOCX export.
   - `GET /api/taxonomy`: Shared skill taxonomy and aliases
   - `POST /api/review`: Score, keyword match, and linter issues for a document
+  - `POST /api/roast`: Deterministic roast report (heat, label, burns with fixes) for a document and optional job description
   - `POST /api/export/docx`: DOCX bytes for the current document
 
 ## Hardening, Performance, and Accessibility
@@ -95,4 +96,5 @@ node tests/js_http_check.mjs
 node tests/js_api_check.mjs
 node tests/js_scroll_check.mjs
 node tests/js_contrast_check.mjs
+node tests/js_roast_check.mjs
 ```

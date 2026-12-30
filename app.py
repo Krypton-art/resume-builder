@@ -23,6 +23,7 @@ from resume_parser.extractor import UnsupportedFormatError, extract_text_from_by
 from resume_parser.nlp_pipeline import parse_resume  # noqa: E402
 from resume_builder.exporter import build_docx, export_filename  # noqa: E402
 from resume_builder.reviewer import review_document, taxonomy_payload  # noqa: E402
+from resume_builder.roaster import roast_document  # noqa: E402
 from resume_builder.schema import normalize_document  # noqa: E402
 
 JSON_BODY_CAP = 256 * 1024
@@ -218,6 +219,21 @@ def create_app(
         if "revision" in payload:
             result["revision"] = payload["revision"]
         return jsonify(result)
+
+    @app.post("/api/roast")
+    def roast_endpoint():
+        payload, error = _bounded_json()
+        if error:
+            return error
+        try:
+            doc = normalize_document(payload.get("document"))
+        except ValueError as err:
+            code = str(err).split(":", 1)[0]
+            return _json_error(code, "Document failed validation.", 400)
+        jd = str(payload.get("jobDescription") or "")
+        if len(jd) > JD_CAP:
+            return _json_error("job_description_too_large", "Job description is too large.", 413)
+        return jsonify(roast_document(doc, jd))
 
     @app.post("/api/export/docx")
     def export_docx_endpoint():

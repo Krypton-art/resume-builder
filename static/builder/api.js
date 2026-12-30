@@ -36,6 +36,15 @@ export async function review(document, jd, revision) {
   }
 }
 
+export async function roast(document, jd = '') {
+  const res = await fetchWithRetry('/api/roast', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ document, jobDescription: jd }),
+  }, { retries: 1, baseDelay: 300 })
+  return res.json()
+}
+
 export async function exportDocx(document, template = 'classic') {
   const res = await fetchWithRetry('/api/export/docx', {
     method: 'POST',

@@ -1,4 +1,4 @@
-import { resetReviewDedupe, review as apiReview, exportDocx } from './api.js'
+import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js'
 import { renderEditor } from './editors.js'
 import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
@@ -17,6 +17,8 @@ const TEMPLATE_KEY = 'resume-builder-template-v1'
 const editor = document.getElementById('editor')
 const preview = document.getElementById('preview')
 const reviewPanel = document.getElementById('review-panel')
+const roastPanel = document.getElementById('roast-panel')
+const roastBtn = document.getElementById('roastBtn')
 const warning = document.getElementById('storage-warning')
 const tabWarning = document.getElementById('tab-warning')
 const jdInput = document.getElementById('job-description')
@@ -35,6 +37,8 @@ let previewQueued = false
 let saveTimer = null
 let reviewTimer = null
 let highlight = new Set()
+let roasting = false
+let roastRequest = 0
 
 function showWarning(message) {
   warning.textContent = message
@@ -63,6 +67,70 @@ function currentDraft() {
 function clearReviewState() {
   highlight = new Set()
   reviewPanel.replaceChildren(el('p', 'Checks run automatically as you edit.', 'review-empty'))
+  clearRoastState()
+}
+
+function clearRoastState() {
+  roastRequest += 1
+  if (roastPanel) {
+    roastPanel.hidden = true
+    roastPanel.replaceChildren()
+  }
+  if (roastBtn) roastBtn.setAttribute('aria-expanded', 'false')
+}
+
+function renderRoast(result) {
+  roastPanel.hidden = false
+  roastPanel.replaceChildren()
+  const head = el('div', null, 'roast-head')
+  head.append(el('h3', result.title || 'Roast report', 'roast-title'))
+  head.append(el('span', `Heat ${result.heat}/100`, 'roast-badge'))
+  roastPanel.append(head)
+  if (result.verdict) roastPanel.append(el('p', result.verdict, 'roast-verdict'))
+  const list = el('ol', null, 'roast-list')
+  for (const burn of result.burns || []) {
+    const item = el('li', null, 'roast-item')
+    item.append(el('p', burn.roast, 'roast-line'))
+    item.append(el('p', `Fix: ${burn.fix}`, 'roast-fix'))
+    list.append(item)
+  }
+  roastPanel.append(list)
+  if (roastBtn) roastBtn.setAttribute('aria-expanded', 'true')
+}
+
+function showRoastError(message) {
+  roastPanel.hidden = false
+  roastPanel.replaceChildren()
+  const box = el('div', null, 'review-error')
+  box.setAttribute('role', 'alert')
+  box.append(el('span', `Roast failed: ${message}`))
+  const retry = el('button', 'Try again', 'btn btn-inline')
+  retry.type = 'button'
+  retry.dataset.action = 'retry-roast'
+  box.append(retry)
+  roastPanel.append(box)
+  if (roastBtn) roastBtn.setAttribute('aria-expanded', 'true')
+}
+
+async function runRoast() {
+  if (roasting || !roastBtn) return
+  roasting = true
+  const myRequest = ++roastRequest
+  const originalLabel = roastBtn.textContent
+  roastBtn.disabled = true
+  roastBtn.textContent = 'Roasting...'
+  try {
+    const result = await apiRoast(getDocument(), jdInput.value)
+    if (myRequest !== roastRequest) return
+    renderRoast(result)
+  } catch (err) {
+    if (myRequest !== roastRequest) return
+    showRoastError(err?.message || 'Could not roast this resume.')
+  } finally {
+    roasting = false
+    roastBtn.disabled = false
+    roastBtn.textContent = originalLabel
+  }
 }
 
 function showReviewError(message) {
@@ -219,6 +287,7 @@ editor.addEventListener('input', event => {
   const path = event.target.dataset.path
   if (!path) return
   update(path, event.target.value)
+  if (roastPanel && !roastPanel.hidden) clearRoastState()
   queuePaint(getDocument())
   scheduleSave()
   scheduleReview()
@@ -279,7 +348,19 @@ editor.addEventListener('click', event => {
   }
 })
 
-jdInput.addEventListener('input', scheduleReview)
+jdInput.addEventListener('input', () => {
+  if (roastPanel && !roastPanel.hidden) clearRoastState()
+  scheduleReview()
+})
+if (roastBtn) roastBtn.addEventListener('click', runRoast)
+if (roastPanel) {
+  roastPanel.addEventListener('click', event => {
+    if (event.target.dataset?.action === 'retry-roast') {
+      event.preventDefault()
+      runRoast()
+    }
+  })
+}
 reviewPanel.addEventListener('click', event => {
   if (event.target.dataset?.action === 'retry-review') {
     resetReviewDedupe()

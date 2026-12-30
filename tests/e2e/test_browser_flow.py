@@ -59,4 +59,9 @@ def test_parser_to_builder_handoff_undo_bullet_and_duplicate(base_url, browser):
     options = page.locator("#draft-select option").all_text_contents()
     assert any("copy" in text for text in options)
     assert name_input.input_value() == "Ananya Sharma"
+
+    page.click('[data-action="roast"]')
+    page.wait_for_selector("#roast-panel .roast-item", timeout=10000)
+    assert page.locator("#roast-panel .roast-item").count() > 0
+    assert "heat" in page.locator("#roast-panel").inner_text().lower()
     page.close()

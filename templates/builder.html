@@ -64,6 +64,11 @@
       <div class="review-dock">
         <label class="jd-label" for="job-description">Job description <span>optional</span></label>
         <textarea id="job-description" class="jd-input" rows="2" placeholder="Paste a job description to check keyword match"></textarea>
+        <div class="roast-bar">
+          <button type="button" class="btn btn-secondary" id="roastBtn" data-action="roast" aria-controls="roast-panel" aria-expanded="false">Roast my resume</button>
+          <span class="roast-hint">Local, deterministic, and a little mean.</span>
+        </div>
+        <div id="roast-panel" class="roast-panel" aria-live="polite" hidden></div>
         <div id="review-panel" class="review-panel" aria-live="polite"></div>
       </div>
       <p id="page-fit-warning" class="page-fit-warning" hidden>Content may spill past one printed page. Consider trimming bullets or sections.</p>
