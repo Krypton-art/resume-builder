@@ -71,7 +71,7 @@ def test_upload_to_builder_edit_roast_undo_bullet_and_duplicate(base_url, browse
     page.click('[data-action="edit-import"]')
     name_input = page.locator('[data-path="contact.name"]')
     assert name_input.input_value() == "Ananya Sharma"
-    assert name_input.is_focused()
+    assert name_input.evaluate("el => el === document.activeElement")
     assert page.locator('[data-path="summary"]').input_value().startswith("Machine")
 
     page.fill('[data-path="contact.name"]', "Changed Name")

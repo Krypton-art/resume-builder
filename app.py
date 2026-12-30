@@ -1,4 +1,4 @@
-"""Flask web application and REST API for the ML Resume Parser."""
+"""Flask web application and REST API for the local-first Resume Builder."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-from flask import Flask, jsonify, render_template, request, send_from_directory, Response
+from flask import Flask, Response, jsonify, redirect, render_template, request, send_from_directory, url_for
 
 _ROOT = Path(__file__).resolve().parent
 _SRC = _ROOT / "src"
@@ -30,7 +30,7 @@ JSON_BODY_CAP = 256 * 1024
 JD_CAP = 20 * 1024
 PARSE_TEXT_CAP = 200_000
 FILENAME_CAP = 200
-ASSET_VERSION = "4"
+ASSET_VERSION = "5"
 
 CSP_POLICY = (
     "default-src 'self'; "
@@ -53,7 +53,7 @@ def create_app(
     model_path: Path = DEFAULT_MODEL_PATH,
     metrics_path: Path = DEFAULT_METRICS_PATH,
 ) -> Flask:
-    """Create and configure the Flask Resume Parser application."""
+    """Create and configure the Flask Resume Builder application."""
     app = Flask(
         __name__,
         template_folder=str(_ROOT / "templates"),
@@ -190,11 +190,11 @@ def create_app(
 
     @app.get("/")
     def index():
-        return render_template("index.html", metrics=_load_metrics())
+        return render_template("builder.html")
 
     @app.get("/builder")
     def builder():
-        return render_template("builder.html")
+        return redirect(url_for("index"))
 
     @app.get("/api/taxonomy")
     def taxonomy():
@@ -276,31 +276,25 @@ def create_app(
 
     @app.post("/api/parse")
     def parse_endpoint():
-        raw_text = ""
-        filename = None
+        uploaded = request.files.get("file")
+        if uploaded is None or not uploaded.filename:
+            return jsonify({"error": "Provide a PDF, DOCX, or TXT file."}), 400
 
-        if "file" in request.files and request.files["file"].filename:
-            uploaded = request.files["file"]
-            filename = uploaded.filename or "resume.txt"
-            if len(filename) > FILENAME_CAP:
-                return jsonify({"error": f"Filename is too long ({FILENAME_CAP} character limit)."}), 400
-            data = uploaded.read()
-            if not data:
-                return jsonify({"error": "Uploaded file is empty."}), 400
-            try:
-                raw_text = extract_text_from_bytes(data, filename)
-            except UnsupportedFormatError as err:
-                return jsonify({"error": str(err)}), 400
-            except Exception as err:
-                return jsonify({"error": f"Failed to read file '{filename}': {err}"}), 400
-        elif request.is_json:
-            payload = request.get_json(silent=True) or {}
-            raw_text = str(payload.get("text", "")).strip()
-        else:
-            raw_text = str(request.form.get("text", "")).strip()
+        filename = uploaded.filename
+        if len(filename) > FILENAME_CAP:
+            return jsonify({"error": f"Filename is too long ({FILENAME_CAP} character limit)."}), 400
+        data = uploaded.read()
+        if not data:
+            return jsonify({"error": "Uploaded file is empty."}), 400
+        try:
+            raw_text = extract_text_from_bytes(data, filename)
+        except UnsupportedFormatError as err:
+            return jsonify({"error": str(err)}), 400
+        except Exception as err:
+            return jsonify({"error": f"Failed to read file '{filename}': {err}"}), 400
 
-        if not raw_text:
-            return jsonify({"error": "Provide a PDF/DOCX/TXT file or non-empty resume text."}), 400
+        if not raw_text.strip():
+            return jsonify({"error": "No readable text found in the uploaded file."}), 400
         if len(raw_text) > PARSE_TEXT_CAP:
             return jsonify({
                 "error": f"Resume text is too large ({PARSE_TEXT_CAP:,} character limit)."

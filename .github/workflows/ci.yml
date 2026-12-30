@@ -36,6 +36,7 @@ jobs:
           node tests/js_scroll_check.mjs
           node tests/js_contrast_check.mjs
           node tests/js_roast_check.mjs
+          node tests/js_upload_check.mjs
       - name: Run load test smoke
         run: python scripts/load_test.py --endpoint health --requests 20 --concurrency 4
   e2e:

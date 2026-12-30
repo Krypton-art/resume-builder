@@ -1,20 +1,22 @@
+import { fetchWithRetry } from '../http.js'
 import { resetReviewDedupe, review as apiReview, roast as apiRoast, exportDocx } from './api.js'
 import { renderEditor } from './editors.js'
 import { parseToDocument } from './importers.js'
 import { renderDocument } from './render.js'
 import { preserveScroll, windowScrollTarget } from './scroll.js'
 import { normalizeDocument } from './schema.js'
+import { draftNameFromImport, validateUploadFile } from './upload.js'
 import {
-  INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, deleteAllDrafts, deleteDraft,
+  INDEX_KEY, STORAGE_KEY, canRedo, canUndo, createDraft, createDraftFrom, deleteAllDrafts, deleteDraft,
   duplicateDraft, exportAllDrafts, getCurrentDraftId,
   getDocument, getRevision, importAllDrafts, isDirty, listDrafts, load, redo, renameDraft, replaceDocument,
   save, subscribe, switchDraft, undo, update,
 } from './store.js'
 
-const HANDOFF_KEY = 'resume-builder:handoff-v1'
 const TEMPLATE_KEY = 'resume-builder-template-v1'
 
 const editor = document.getElementById('editor')
+const editorPane = document.getElementById('editor-pane')
 const preview = document.getElementById('preview')
 const reviewPanel = document.getElementById('review-panel')
 const roastPanel = document.getElementById('roast-panel')
@@ -25,6 +27,16 @@ const jdInput = document.getElementById('job-description')
 const draftSelect = document.getElementById('draft-select')
 const templateSelect = document.getElementById('template-select')
 const saveStatus = document.getElementById('save-status')
+const uploadInput = document.getElementById('resume-upload')
+const uploadPanel = document.getElementById('upload-panel')
+const uploadBrowse = document.getElementById('upload-browse')
+const uploadDropTitle = document.querySelector('.upload-drop-title')
+const uploadError = document.getElementById('upload-error')
+const uploadErrorMsg = document.getElementById('upload-error-msg')
+const uploadRetry = document.getElementById('upload-retry')
+const importBanner = document.getElementById('import-banner')
+const importTitle = document.getElementById('import-title')
+const importSummary = document.getElementById('import-summary')
 
 function el(tag, text, className) {
   const node = document.createElement(tag)
@@ -39,6 +51,9 @@ let reviewTimer = null
 let highlight = new Set()
 let roasting = false
 let roastRequest = 0
+let uploading = false
+let lastUploadFile = null
+let scratchMode = false
 
 function showWarning(message) {
   warning.textContent = message
@@ -382,6 +397,8 @@ reviewPanel.addEventListener('click', event => {
 })
 subscribe((doc, meta) => {
   refreshDraftControls()
+  if (meta.type === 'replace') scratchMode = false
+  updateUploadPanel(doc)
   if (meta.type === 'replace' || meta.type === 'structural') {
     withStableScroll(() => {
       renderEditor(doc, editor)
@@ -396,6 +413,7 @@ subscribe((doc, meta) => {
 document.querySelector('[data-action="new"]').addEventListener('click', () => {
   if (!confirm('Replace the current draft with a blank resume?')) return
   jdInput.value = ''
+  importBanner.hidden = true
   replaceDocument({ version: 1 }, { resetRevision: true })
 })
 document.querySelector('[data-action="undo"]').addEventListener('click', () => undo())
@@ -486,10 +504,22 @@ const SAMPLE_DOC = {
     name: 'AWS Certified Cloud Practitioner', issuer: 'Amazon', year: '2023',
   }],
 }
-document.querySelector('[data-action="sample"]').addEventListener('click', () => {
-  if (!confirm('Replace the current draft with the sample resume?')) return
+function loadSample() {
+  if (hasDraftContent(getDocument()) && !confirm('Replace the current draft with the sample resume?')) return
   jdInput.value = ''
+  scratchMode = false
+  clearUploadError()
+  importBanner.hidden = true
   replaceDocument(structuredClone(SAMPLE_DOC), { resetRevision: true })
+}
+for (const button of document.querySelectorAll('[data-action="sample"]')) {
+  button.addEventListener('click', loadSample)
+}
+
+document.querySelector('[data-action="start-scratch"]')?.addEventListener('click', () => {
+  scratchMode = true
+  updateUploadPanel()
+  focusEditor()
 })
 
 templateSelect.addEventListener('change', () => {
@@ -548,46 +578,177 @@ function showImportChecks(doc) {
   }
 }
 
-function importParsedPayload(payload, { requireConfirm = true } = {}) {
+function showImportBanner(name, doc, { createdNewDraft = false } = {}) {
+  if (!importBanner) return
+  const skillCount = (doc.skills || []).reduce(
+    (total, entry) => total + (entry.items || []).filter(item => String(item).trim()).length,
+    0,
+  )
+  const roles = (doc.experience || []).length
+  const degrees = (doc.education || []).length
+  importTitle.textContent = name && name !== 'Untitled resume' ? `${name} imported` : 'Resume imported'
+  const parts = [
+    `${skillCount} skill${skillCount === 1 ? '' : 's'}`,
+    `${roles} role${roles === 1 ? '' : 's'}`,
+    `${degrees} degree${degrees === 1 ? '' : 's'}`,
+  ]
+  if (createdNewDraft) parts.push('saved as a new draft')
+  importSummary.textContent = `${parts.join(', ')}.`
+  importBanner.hidden = false
+}
+
+function focusEditor() {
+  const target = editor.querySelector('[data-path="contact.name"]')
+    || editor.querySelector('input, textarea, button')
+  if (target) {
+    target.focus()
+    target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+  editorPane?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+function showUploadError(message, { retry = false } = {}) {
+  if (!uploadError || !uploadErrorMsg) return
+  uploadErrorMsg.textContent = message
+  uploadError.hidden = false
+  if (uploadRetry) uploadRetry.hidden = !retry
+}
+
+function clearUploadError() {
+  if (uploadError) uploadError.hidden = true
+  if (uploadErrorMsg) uploadErrorMsg.textContent = ''
+  if (uploadRetry) uploadRetry.hidden = true
+}
+
+function updateUploadPanel(doc = getDocument()) {
+  if (!uploadPanel) return
+  uploadPanel.hidden = scratchMode || hasDraftContent(doc)
+}
+
+function importParsedPayload(payload, { filename = '' } = {}) {
   const imported = parseToDocument(payload)
-  const label = `${imported.skills.reduce((n, s) => n + s.items.length, 0)} skills, ${imported.experience.length} roles, ${imported.education.length} degrees found. Replace draft?`
-  if (requireConfirm && !confirm(label)) return false
+  const name = draftNameFromImport(imported, filename || payload?.filename || '')
+  const createdNewDraft = hasDraftContent(getDocument())
+  if (createdNewDraft) {
+    createDraftFrom(imported, name)
+  } else {
+    replaceDocument(imported, { resetRevision: true, recordHistory: false })
+    const current = currentDraft()
+    if (current && current.name === 'Untitled resume' && name && name !== 'Untitled resume') {
+      renameDraft(current.id, name)
+    }
+  }
   jdInput.value = ''
-  replaceDocument(imported, { resetRevision: true })
+  scratchMode = false
+  clearUploadError()
   showImportChecks(getDocument())
+  showImportBanner(name, getDocument(), { createdNewDraft })
+  updateUploadPanel()
   return true
 }
 
-function consumeHandoff() {
-  let raw = null
-  try {
-    raw = sessionStorage.getItem(HANDOFF_KEY)
-    if (raw) sessionStorage.removeItem(HANDOFF_KEY)
-  } catch {
+async function uploadResumeFile(file) {
+  if (!file || uploading) return
+  lastUploadFile = file
+  clearUploadError()
+  const problem = validateUploadFile(file)
+  if (problem) {
+    showUploadError(problem, { retry: false })
     return
   }
-  if (!raw) return
+  uploading = true
+  const originalTitle = uploadDropTitle?.textContent
+  const originalStatus = saveStatus?.textContent
+  if (uploadDropTitle) uploadDropTitle.textContent = 'Reading your resume...'
+  if (saveStatus) saveStatus.textContent = 'Reading resume...'
+  if (uploadInput) uploadInput.disabled = true
+  if (uploadBrowse) uploadBrowse.disabled = true
   try {
-    importParsedPayload(JSON.parse(raw), { requireConfirm: hasDraftContent(getDocument()) })
+    const form = new FormData()
+    form.append('file', file)
+    const res = await fetchWithRetry('/api/parse', { method: 'POST', body: form }, {
+      retries: 2,
+      baseDelay: 400,
+      timeoutMs: 30000,
+    })
+    const payload = await res.json().catch(() => ({}))
+    importParsedPayload(payload, { filename: file.name })
+    importBanner?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   } catch (err) {
-    showWarning(`Could not open the parsed resume: ${err.message}`)
+    showUploadError(err?.message || 'Could not read that resume. Please try again.', {
+      retry: Boolean(err?.retryable),
+    })
+  } finally {
+    uploading = false
+    if (uploadDropTitle) {
+      uploadDropTitle.textContent = originalTitle || 'Upload resume'
+    }
+    if (uploadInput) uploadInput.disabled = false
+    if (uploadBrowse) uploadBrowse.disabled = false
+    if (saveStatus && saveStatus.textContent === 'Reading resume...') {
+      saveStatus.textContent = originalStatus || 'Saved locally as you type'
+    }
   }
 }
 
-document.getElementById('import-parsed').addEventListener('change', async event => {
-  const file = event.target.files?.[0]
-  if (!file) return
-  const form = new FormData()
-  form.append('file', file)
-  try {
-    const res = await fetch('/api/parse', { method: 'POST', body: form })
-    const payload = await res.json()
-    if (!res.ok) throw new Error(payload.error || `Import failed (${res.status})`)
-    importParsedPayload(payload)
-  } catch (err) {
-    showWarning(`Import failed: ${err.message}`)
+async function runRoastFromImport() {
+  const dock = document.getElementById('review-dock')
+  if (dock) dock.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  await runRoast()
+  if (roastPanel && !roastPanel.hidden) {
+    roastPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
-})
+}
+
+if (importBanner) {
+  importBanner.addEventListener('click', event => {
+    const action = event.target.closest?.('[data-action]')?.dataset.action
+    if (action === 'edit-import') {
+      event.preventDefault()
+      focusEditor()
+    } else if (action === 'roast-import') {
+      event.preventDefault()
+      runRoastFromImport()
+    } else if (action === 'dismiss-import') {
+      event.preventDefault()
+      importBanner.hidden = true
+    }
+  })
+}
+
+if (uploadInput) {
+  uploadInput.addEventListener('change', event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) uploadResumeFile(file)
+  })
+}
+if (uploadBrowse && uploadInput) {
+  uploadBrowse.addEventListener('click', () => uploadInput.click())
+}
+if (uploadRetry) {
+  uploadRetry.addEventListener('click', () => {
+    if (lastUploadFile) uploadResumeFile(lastUploadFile)
+  })
+}
+if (uploadPanel) {
+  for (const type of ['dragenter', 'dragover']) {
+    uploadPanel.addEventListener(type, event => {
+      event.preventDefault()
+      uploadPanel.classList.add('dragover')
+    })
+  }
+  for (const type of ['dragleave', 'drop']) {
+    uploadPanel.addEventListener(type, event => {
+      event.preventDefault()
+      uploadPanel.classList.remove('dragover')
+    })
+  }
+  uploadPanel.addEventListener('drop', event => {
+    const file = event.dataTransfer?.files?.[0]
+    if (file) uploadResumeFile(file)
+  })
+}
 document.getElementById('load-json').addEventListener('change', async event => {
   const file = event.target.files?.[0]
   if (!file) return
@@ -644,11 +805,11 @@ window.addEventListener('storage', event => {
 })
 
 const loaded = load()
-consumeHandoff()
 clearReviewState()
 renderEditor(getDocument(), editor)
 paint(getDocument())
 refreshDraftControls()
+updateUploadPanel()
 if (loaded.loaded) {
   runReview()
 } else {

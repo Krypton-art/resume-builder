@@ -210,6 +210,30 @@ export function createDraft(name = '') {
   return id
 }
 
+export function createDraftFrom(nextDocument, name = '') {
+  ensureIndex()
+  save()
+  const normalized = normalizeDocument(nextDocument)
+  const clean = String(name || '').trim()
+    || String(normalized.contact?.name || '').trim()
+    || 'Imported resume'
+  const id = newDraftId()
+  index.drafts.push({ id, name: clean, customName: true, updatedAt: Date.now() })
+  index.currentId = id
+  doc = normalized
+  clearHistory()
+  revision += 1
+  dirty = false
+  try {
+    const blob = JSON.stringify(doc)
+    localStorage.setItem(draftKey(id), blob)
+    localStorage.setItem(KEY, blob)
+    writeIndex()
+  } catch { /* in-memory state still switches; a later save reports storage errors */ }
+  notify({ type: 'replace' })
+  return id
+}
+
 export function switchDraft(id) {
   ensureIndex()
   if (id === index.currentId || !index.drafts.some(d => d.id === id)) return false

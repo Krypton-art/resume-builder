@@ -8,7 +8,7 @@
   <section class="workspace-head">
     <div class="workspace-title">
       <h1>Resume Builder</h1>
-      <p>Refine your draft, check it against a role, then export. Your draft stays in this browser.</p>
+      <p>Upload an existing resume or start fresh, refine it, check it against a role, then export. Your drafts stay in this browser.</p>
     </div>
     <div class="workspace-actions">
       <button type="button" class="btn btn-primary" data-action="print">Print / Save PDF</button>
@@ -17,8 +17,48 @@
     </div>
   </section>
 
+  <div id="import-banner" class="import-banner" role="status" hidden>
+    <div class="import-banner-copy">
+      <strong id="import-title">Resume imported</strong>
+      <span id="import-summary"></span>
+    </div>
+    <div class="import-banner-actions">
+      <button type="button" class="btn btn-primary" data-action="edit-import">Edit resume</button>
+      <button type="button" class="btn btn-secondary" data-action="roast-import">Roast my resume</button>
+      <button type="button" class="btn btn-quiet" data-action="dismiss-import">Dismiss</button>
+    </div>
+  </div>
+
+  <div class="error-box upload-error" id="upload-error" hidden>
+    <p class="error-msg" id="upload-error-msg" role="alert"></p>
+    <button type="button" class="btn btn-inline" id="upload-retry" hidden>Try again</button>
+  </div>
+
+  <section id="upload-panel" class="upload-panel" aria-labelledby="upload-heading">
+    <div class="upload-intro">
+      <h2 id="upload-heading">Start with your resume</h2>
+      <p>Upload a PDF, DOCX, or TXT file. We will turn it into an editable draft stored only in this browser.</p>
+    </div>
+    <button type="button" class="upload-dropzone" id="upload-browse" aria-describedby="upload-hint">
+      <span class="upload-drop-title">Upload resume</span>
+      <span class="upload-drop-hint" id="upload-hint">PDF, DOCX, or TXT, or drop a file here. Maximum size: 10 MB</span>
+    </button>
+    <div class="upload-panel-actions">
+      <button type="button" class="btn btn-primary" data-action="start-scratch">Start from scratch</button>
+      <button type="button" class="btn btn-secondary" data-action="sample">Load sample</button>
+    </div>
+  </section>
+
+  <div id="storage-warning" class="notice" hidden></div>
+  <div id="tab-warning" class="notice" hidden>
+    Draft changed in another tab.
+    <button type="button" class="btn btn-inline" data-action="reload-tab">Reload</button>
+    <button type="button" class="btn btn-inline" data-action="keep-mine">Keep mine</button>
+  </div>
+
   <div class="toolbar" role="toolbar" aria-label="Draft actions">
     <div class="toolbar-group">
+      <label class="btn btn-secondary file-btn" id="upload-resume-btn">Upload resume<input type="file" id="resume-upload" accept=".pdf,.docx,.txt"></label>
       <button type="button" class="btn btn-quiet" data-action="undo" disabled>Undo</button>
       <button type="button" class="btn btn-quiet" data-action="redo" disabled>Redo</button>
       <label class="draft-label" for="draft-select">Draft</label>
@@ -29,7 +69,6 @@
       <button type="button" class="btn btn-quiet" data-action="draft-duplicate">Duplicate</button>
       <button type="button" class="btn btn-quiet" data-action="new">New resume</button>
       <button type="button" class="btn btn-quiet" data-action="sample">Load sample</button>
-      <label class="btn btn-quiet file-btn">Import parsed resume<input type="file" id="import-parsed" accept=".txt,.pdf,.docx"></label>
     </div>
     <div class="toolbar-group">
       <label class="draft-label" for="template-select">Template</label>
@@ -44,15 +83,8 @@
     </div>
   </div>
 
-  <div id="storage-warning" class="notice" hidden></div>
-  <div id="tab-warning" class="notice" hidden>
-    Draft changed in another tab.
-    <button type="button" class="btn btn-inline" data-action="reload-tab">Reload</button>
-    <button type="button" class="btn btn-inline" data-action="keep-mine">Keep mine</button>
-  </div>
-
   <div class="builder-grid">
-    <section class="editor-pane" aria-labelledby="editor-heading">
+    <section class="editor-pane" id="editor-pane" aria-labelledby="editor-heading">
       <div class="pane-head">
         <h2 id="editor-heading">Edit content</h2>
         <span class="pane-note" id="save-status" role="status" aria-live="polite">Saved locally as you type</span>
@@ -61,7 +93,7 @@
     </section>
 
     <section class="preview-pane" aria-label="Resume preview and review">
-      <div class="review-dock">
+      <div class="review-dock" id="review-dock">
         <label class="jd-label" for="job-description">Job description <span>optional</span></label>
         <textarea id="job-description" class="jd-input" rows="2" placeholder="Paste a job description to check keyword match"></textarea>
         <div class="roast-bar">
